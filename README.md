@@ -238,10 +238,13 @@ of version 3:
   `R` at most 9 990 (99.90 %), `p(b)` is never more than `R` × 100 ppm. For example, on a box whose rate is
   9 300 (93 %), staking 40.00 for 200.00 gives 186 000 ppm with no amount, and the most a step may record is
   159.99, at 929 954 ppm (92.9954 %); 160.00 reaches the target's value and is refused;
-- a casino may set a money limit and a chance limit of its own, each one alone or both; they are not in the
-  step's record, so a recorded amount is checked against the two rules above, never the casino's limits.
-  Version 4's earlier text had a fixed limit of 1,000.00 EUR and 50 %; ADR-KAN-1154 amendment 10 removed
-  both, and a step recorded under them still verifies here.
+- a casino may set its own limits on the amount and on the chance with it; they are not in the step's record,
+  so a recorded amount is checked against the two rules above, never the casino's limits. In this library
+  either limit may be `null` while the other is set (`BoostLimits`); a casino can set one limit alone on the
+  platform only once the platform's change for it (KAN-1569) has landed;
+- version 4's earlier text had a fixed limit of 1,000.00 EUR and 50 %. ADR-KAN-1154 amendment 10 removes
+  both; it is part of the documentation once its pull request (documentation #1136) lands. A step recorded
+  under the old limits still verifies here.
 
 On the published records the amount is a **decimal string** of whole cents, from `"1"`, with no sign and no
 leading zero, like every other published cents value: `boostCents` on a step, and `stepBoostCents` on an

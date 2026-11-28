@@ -1,5 +1,5 @@
 KAN-1569 planted bug M-F3: the amount is added at a fixed rate of 10000 bps instead of the box's rate R.
-Killer: test/vectors.test.ts "every version 4 case, from its box" upgradeBoostChance/boost-box-c-9400 (21.28 EUR is 288016, the bug gives 294400) and upgradeBoostChance/boost-9990 (999.97 EUR is 26000, the bug gives 26025).
+Killer: test/vectors.test.ts "every version 4 case, from its box" upgradeBoostChance/boost-box-c-9400 and upgradeBoostChance/boost-9990 (the first differences: boost-box-c-9400/ana-40-to-200 "the highest amount", boost-9990/ninety-nine-ninety "99997 cents"; the bug also moves 21.28 EUR from 288016 to 294400).
 Refs: KAN-1569 plan v1.1 section 4
 
 diff --git a/src/verifier.ts b/src/verifier.ts
