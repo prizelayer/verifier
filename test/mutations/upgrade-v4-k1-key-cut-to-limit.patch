@@ -3,11 +3,11 @@ Killer: test/vectors.test.ts "every version 4 case, from its box" upgradeBoostLi
 Refs: KAN-1569 plan v1.1 section 4
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 53eb962..6acbf66 100644
+index 34fe365..82bf5b2 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -1235,8 +1235,8 @@ export function boostKeyFor(step: BoostStep, points: number, limits?: BoostLimit
-   const highest = highestComputable(step, rule, limits);
+@@ -1228,8 +1228,8 @@ export function boostKeyFor(step: BoostStep, points: number, limits?: BoostLimit
+   const highest = highestComputable(step, limits);
    if (highest < 1n) return null;
    const wanted = boostChancePpm(step, 0n) + points * PPM_PER_POINT;
 -  const price = leastReaching(step, wanted, 1n, highest);

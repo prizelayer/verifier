@@ -1,0 +1,17 @@
+KAN-1569 planted bug P9a: the amount rule (boostRuleOf) still reads the removed ceiling field, so version 4 has "no amount to add".
+Killer: test/upgrade-v4.test.ts "reproduces box C of ADR-KAN-1154 §9.8: 40 to 200 EUR at 94 %, 21.28 EUR is the +10 key at 288 016" (through the exported boostChancePpm).
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..906e970 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1087,7 +1087,7 @@ const PPM_PER_POINT = 10_000;
+ /** The rule of a version on which a step may record an amount, or a refusal naming the version. */
+ function boostRuleOf(engineVersion: number): UpgradeRule {
+   const rule = requireRule(engineVersion);
+-  if (!rule.boosts) throw new Error(`version ${engineVersion} of the upgrade rules has no amount to add`);
++  if ((rule as { boostCeilingCents?: number }).boostCeilingCents === undefined) throw new Error(`version ${engineVersion} of the upgrade rules has no amount to add`);
+   return rule;
+ }
+ 

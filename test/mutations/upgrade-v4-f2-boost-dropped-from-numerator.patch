@@ -3,10 +3,10 @@ Killer: test/vectors.test.ts "every version 4 step, from its inputs and through 
 Refs: KAN-1569 plan v1.1 section 4
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 53eb962..749b3a1 100644
+index 34fe365..0405e7c 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -1122,7 +1122,7 @@ export function boostChancePpm(step: BoostStep, boostCents: bigint): number {
+@@ -1112,7 +1112,7 @@ export function boostChancePpm(step: BoostStep, boostCents: bigint): number {
          'so the step has no chance to compute',
      );
    }
@@ -14,4 +14,4 @@ index 53eb962..749b3a1 100644
 +  return upgradeChancePpm(step.stakedCents, step.targetCents, step.rateBps, rule.roundsUp);
  }
  
- function moneyCapOf(rule: { boostCeilingCents: number }, limits: BoostLimits | undefined): bigint {
+ /** The casino's money limit, or null when it has none. */

@@ -1,0 +1,16 @@
+KAN-1569 planted bug V2b: the 50 % chance cap put back in the check of a recorded amount (a step with no amount still passes, as it did).
+Killer: test/upgrade-v4.test.ts "verifies both sides of the old 50 % cap as recorded steps: 14.06 EUR at 499 909, 14.07 EUR at 500 001 (V2b)".
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..d092437 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1269,6 +1269,7 @@ export function boostStepLimits(step: BoostStep, boostCents: bigint): BoostLimit
+   if (step.stakedCents + boostCents >= step.targetCents) return { ok: false, limit: 'reachesTarget' };
+   const chancePpm = boostChancePpm(step, boostCents);
+   if (boostCents === 0n) return { ok: true, chancePpm };
++  if (chancePpm > 500_000) return { ok: false, limit: 'lastCent', chancePpm };
+   if (chancePpm <= boostChancePpm(step, boostCents - 1n)) return { ok: false, limit: 'lastCent', chancePpm };
+   return { ok: true, chancePpm };
+ }

@@ -1,0 +1,17 @@
+KAN-1569 planted bug L4 (P6 of the delta, verifier side): the highest amount is the top of the search, not the least amount with its chance, so its last cent may raise nothing.
+Killer: test/upgrade-v4.test.ts "keeps the lost-cent rule at the top: 1,000.00 to 100,000.00 EUR, 98,999.90 EUR is the most at 930 000 (V5a)" (the bug: 98,999.99 EUR).
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..2a601a9 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1186,7 +1186,7 @@ export function boostMaxCents(step: BoostStep, limits?: BoostLimits): bigint {
+   const cap = chanceCapOf(limits);
+   const top = cap === null ? highest : mostWithin(step, cap, highest);
+   if (top === null) return 0n;
+-  return leastReaching(step, boostChancePpm(step, top), 0n, top) as bigint;
++  return top;
+ }
+ 
+ /**

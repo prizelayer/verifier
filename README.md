@@ -231,13 +231,17 @@ of version 3:
   `p(0)`, the version 3 chance of the same step;
 - the target and the 1 000 ppm (0.10 %) minimum are read on `p(0)`, the chance with no amount, so an amount
   never adds a target;
-- an amount is accepted only when all of these hold, checked in this order, and the report names the first
-  that fails: the value staked plus the amount stays under the target's value, `staked + b < target`; `b` is
-  at most 100 000 cents (1,000.00 EUR); `p(b)` is at most 500 000 ppm (50 %); and its last cent raised the
-  chance, `p(b) > p(b − 1)`. The 50 % cap binds only an amount: a step with no amount may have a chance above
-  50 %;
-- a casino may set a lower money limit and a lower chance limit of its own; they are not in the step's
-  record, so a recorded amount is checked against the engine's limits above, never the casino's.
+- an amount is accepted only when both of these hold, checked in this order, and the report names the first
+  that fails: the value staked plus the amount stays under the target's value, `staked + b < target`; and its
+  last cent raised the chance, `p(b) > p(b − 1)`;
+- there is no fixed limit on the amount and no fixed limit on its chance. The first rule is the only top: with
+  `R` at most 9 990 (99.90 %), `p(b)` is never more than `R` × 100 ppm. For example, on a box whose rate is
+  9 300 (93 %), staking 40.00 for 200.00 gives 186 000 ppm with no amount, and the most a step may record is
+  159.99, at 929 954 ppm (92.9954 %); 160.00 reaches the target's value and is refused;
+- a casino may set a money limit and a chance limit of its own, each one alone or both; they are not in the
+  step's record, so a recorded amount is checked against the two rules above, never the casino's limits.
+  Version 4's earlier text had a fixed limit of 1,000.00 EUR and 50 %; ADR-KAN-1154 amendment 10 removed
+  both, and a step recorded under them still verifies here.
 
 On the published records the amount is a **decimal string** of whole cents, from `"1"`, with no sign and no
 leading zero, like every other published cents value: `boostCents` on a step, and `stepBoostCents` on an
@@ -322,16 +326,15 @@ implementations; "it passed in Node" says nothing about the engine your players 
 | `verifyUpgradeStep(input, options?)` | One upgrade step, won or lost (section 3b). Returns an `UpgradeStepReport`, with its own check names (`UPGRADE_STEP_CHECK_NAMES`; `boostAmount`, the amount recorded, since 0.4.0). Never throws. |
 | `upgradeTarget(edition, slotIndex, engineVersion?)` | The single step a win in that slot is offered on that version (version 1 when not given), `{ targetSlotIndex, chancePpm }`, or `null`. |
 | `upgradeTargets(edition, slotIndex, engineVersion)` | Every target a win in that slot may name on that version (section 3b), each `{ targetSlotIndex, chancePpm }`. The cap on steps is not applied here: a win at the cap still gets its list. Throws for a version it does not check. |
-| `UPGRADE_RULES` / `upgradeRule(engineVersion)` | The versions of the upgrade engine this library checks, each with its minimum chance and whether a step may jump; `undefined` for any other version. |
+| `UPGRADE_RULES` / `upgradeRule(engineVersion)` | The versions of the upgrade engine this library checks, each with its minimum chance, whether a step may jump, and whether a step may record an amount (`boosts`, true on version 4 only); `undefined` for any other version. |
 | `upgradeChancePpm(current, next, rateBps?, roundsUp?)` | `rateBps × 1 000 000 × current / (10 000 × next)`, rounded down, or up when `roundsUp`; by default `floor(1 000 000 × current / next)`. Exact in `BigInt`. |
 | `upgradeStepRateBps(edition, engineVersion)` | The step's return in basis points: 10 000 on versions 1 and 2; on versions 3 and 4 the box's own rate, computed from the edition (section 3b). Throws for a box under 9 300 or with no positive price. |
 | `UPGRADE_V3_CAVEATS` | The two caveats a version 3 report adds: what the step number check covers, and what the check of an upgraded win covers. |
 | `UPGRADE_V4_CAVEATS` | The two caveats a version 4 report adds: the step number check, as on version 3, and what the check of an upgraded win covers, with the amount recorded. |
 | `UPGRADE_CAVEATS_BY_VERSION` | Those caveats for each version this library checks, one entry per version of `UPGRADE_RULES`. |
-| `UPGRADE_BOOST_CEILING_CENTS` / `UPGRADE_BOOST_MAX_CHANCE_PPM` | The engine's two limits on an amount of version 4: 100 000 cents and 500 000 ppm. |
 | `boostChancePpm(step, boostCents)` | The chance of a version 4 step with an amount, `p(b)` of section 3b, exact in `BigInt`; `step` is a `BoostStep`, `{ engineVersion, rateBps, stakedCents, targetCents }`. Throws for an amount that reaches the target's value. |
-| `boostStepLimits(step, boostCents)` | The check of an amount a step records, against the engine's limits in the order of section 3b: `{ ok: true, chancePpm }`, or `{ ok: false, limit }` with `limit` one of `reachesTarget`, `ceiling`, `cap`, `lastCent`. The step check and the check of an upgraded win both use it. |
-| `boostMaxCents(step, limits?)` | The highest amount a step accepts, under the engine's limits and, when given, a casino's own (`BoostLimits`, `{ maxCents, maxChancePpm }`); 0 when it accepts none. |
+| `boostStepLimits(step, boostCents)` | The check of an amount a step records, against the rules of section 3b in their order: `{ ok: true, chancePpm }`, or `{ ok: false, limit }` with `limit` one of `reachesTarget`, `lastCent`. The step check and the check of an upgraded win both use it. |
+| `boostMaxCents(step, limits?)` | The highest amount a step accepts: one cent under the target's value and, when given, under a casino's own limits (`BoostLimits`, `{ maxCents, maxChancePpm }`, each `null` for none and never left out); 0 when it accepts none. |
 | `boostDecision(step, boostCents, limits?)` | The answer for an amount from 1 cent, as the platform gives it: `accepted` at its chance, or `refused` with `boost_too_high` or `boost_cent_lost` and the highest amount accepted. |
 | `boostKeyFor(step, points, limits?)` / `boostKeys(step, points, limits?)` | The key of `points` percentage points: its price is the least amount whose chance reaches `p(0)` plus `points` × 10 000 ppm, or `null` when that price is not accepted; and the keys of a list of points, lowest first. |
 | `recordedAmountCents(value, field)` | The wire rule of a recorded amount (section 3b): a decimal string of whole cents from `"1"` gives a `bigint`, an absent value gives `undefined`, and anything else throws, naming `field`. |

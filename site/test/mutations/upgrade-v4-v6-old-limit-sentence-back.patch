@@ -1,0 +1,17 @@
+KAN-1569 planted bug V6: a site sentence still names a fixed limit: the rule paragraph says the chance with an amount is at most 50%.
+Killer: site/src/upgrade-v4.test.tsx "names no fixed limit in any version 4 sentence: no 1,000.00 and no 50% (ADR-KAN-1154 amendment 10)" and "card 2: sentences 11, 11b, 12, 12b, 13 and 23".
+Refs: KAN-1569 plan-limits v1 PR-V
+
+diff --git a/site/src/words.ts b/site/src/words.ts
+index 66dd25a..45e64e6 100644
+--- a/site/src/words.ts
++++ b/site/src/words.ts
+@@ -814,7 +814,7 @@ export const UPGRADE_V4_WORDS = {
+    * The rules have no fixed limit on the amount or on its chance since amendment 10 (KAN-1569): the one limit
+    * is the value of the item, so the chance is never more than the upgrade rate (rounded up, it may reach it).
+    */
+-  rule: "The upgrade rules allow an amount from 0.01 EUR to be recorded with an upgrade, as long as the value you give up plus the amount is less than the value you could win. With an amount, the chance is the upgrade rate times the sum of the value you give up and the amount, divided by the value you could win. It is rounded up to a millionth. So the chance is never more than the upgrade rate. The last cent of the amount must raise the chance. On a box whose upgrade rate is 94.00 %, giving up 40.00 with an amount of 21.28 for a chance at 200.00 is a 28.80% chance.",
++  rule: "The upgrade rules allow an amount from 0.01 EUR to be recorded with an upgrade, as long as the value you give up plus the amount is less than the value you could win. With an amount, the chance is the upgrade rate times the sum of the value you give up and the amount, divided by the value you could win. It is rounded up to a millionth. The chance with an amount is at most 50%. The last cent of the amount must raise the chance. On a box whose upgrade rate is 94.00 %, giving up 40.00 with an amount of 21.28 for a chance at 200.00 is a 28.80% chance.",
+ 
+   /**
+    * Sentence 12b, not on the plan's list: version 3's third paragraph says the chance is the rate times the

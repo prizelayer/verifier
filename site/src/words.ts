@@ -714,11 +714,6 @@ export function amountText(cents: number): string {
   return `${whole}.${String(cents % 100).padStart(2, "0")}`
 }
 
-/** A chance to the millionth, never rounded: 500 015 ppm is "50.0015%", so a refused chance never reads as 50%. */
-export function percentExact(ppm: number): string {
-  return `${Math.trunc(ppm / 10_000)}.${String(ppm % 10_000).padStart(4, "0")}%`
-}
-
 /** Which record a sentence speaks of: the step's own page, or the open page of the win it made. */
 export type AmountSubject = "upgrade" | "win"
 
@@ -732,8 +727,6 @@ export type AmountSubject = "upgrade" | "win"
  */
 export type AmountRefusal =
   | { limit: "reachesTarget"; cents: number }
-  | { limit: "ceiling"; cents: number }
-  | { limit: "cap"; cents: number; chancePpm: number }
   | { limit: "lastCent"; cents: number }
   | { limit: "version"; cents: number; version: string }
 
@@ -749,10 +742,6 @@ export function amountRefusal(check: Check | undefined): AmountRefusal | null {
   const why = computed.startsWith("amount refused, ") ? computed.slice("amount refused, ".length) : computed
   const reaches = /^the value staked plus (\d+) cents reaches the target's value$/.exec(why)
   if (reaches) return { limit: "reachesTarget", cents: Number(reaches[1]) }
-  const ceiling = /^(\d+) cents is above the ceiling of \d+ cents$/.exec(why)
-  if (ceiling) return { limit: "ceiling", cents: Number(ceiling[1]) }
-  const cap = /^(\d+) cents gives a chance of (\d+) ppm, above the cap of \d+ ppm$/.exec(why)
-  if (cap) return { limit: "cap", cents: Number(cap[1]), chancePpm: Number(cap[2]) }
   const lastCent = /^the last cent of (\d+) cents raises nothing: \d+ cents give \d+ ppm too$/.exec(why)
   if (lastCent) return { limit: "lastCent", cents: Number(lastCent[1]) }
   return null
@@ -785,7 +774,7 @@ export const UPGRADE_V4_WORDS = {
       boostAmount:
         amountCents === undefined
           ? "No amount was recorded with this upgrade."
-          : `The amount recorded with this upgrade, ${amountText(amountCents)}, is within the limits of the upgrade rules. It is at most 1,000.00, and the chance with it is at most 50%. Its last cent raised the chance, so no smaller amount gives the same chance.`,
+          : `The amount recorded with this upgrade, ${amountText(amountCents)}, is within the limits of the upgrade rules. The value you gave up plus the amount is less than the value of the item you chose. Its last cent raised the chance, so no smaller amount gives the same chance.`,
     },
     fail: {
       upgradeTarget:
@@ -820,8 +809,12 @@ export const UPGRADE_V4_WORDS = {
   step2Source:
     "Read from the box record: `edition` (its prize table and chances); from the step record: `step.engineType`, `step.editionFingerprint`, `step.stakedSlotIndex`, `step.targetSlotIndex`, `step.boostCents` (the amount recorded, absent when there is none), `step.chancePpm`, `step.chanceCompact` and `step.stepNo`.",
 
-  /** Sentence 12: the rule, as the upgrade rules state it (SHOULD 6). The example is box C of ADR-KAN-1154 §9.8. */
-  rule: "The upgrade rules allow an amount from 0.01 to 1,000.00 EUR to be recorded with an upgrade. With an amount, the chance is the upgrade rate times the sum of the value you give up and the amount, divided by the value you could win. It is rounded up to a millionth. The chance with an amount is at most 50%. The last cent of the amount must raise the chance. On a box whose upgrade rate is 94.00 %, giving up 40.00 with an amount of 21.28 for a chance at 200.00 is a 28.80% chance.",
+  /**
+   * Sentence 12: the rule, as the upgrade rules state it (SHOULD 6). The example is box C of ADR-KAN-1154 §9.8.
+   * The rules have no fixed limit on the amount or on its chance since amendment 10 (KAN-1569): the one limit
+   * is the value of the item, so the chance is never more than the upgrade rate (rounded up, it may reach it).
+   */
+  rule: "The upgrade rules allow an amount from 0.01 EUR to be recorded with an upgrade, as long as the value you give up plus the amount is less than the value you could win. With an amount, the chance is the upgrade rate times the sum of the value you give up and the amount, divided by the value you could win. It is rounded up to a millionth. So the chance is never more than the upgrade rate. The last cent of the amount must raise the chance. On a box whose upgrade rate is 94.00 %, giving up 40.00 with an amount of 21.28 for a chance at 200.00 is a 28.80% chance.",
 
   /**
    * Sentence 12b, not on the plan's list: version 3's third paragraph says the chance is the rate times the
@@ -832,7 +825,7 @@ export const UPGRADE_V4_WORDS = {
 
   /** Sentence 23: what the check cannot see. */
   casinoLimits:
-    "A casino may set lower limits on the amount than the upgrade rules do. Those limits are not in the upgrade's record, so this page checks only the limits of the upgrade rules.",
+    "A casino may set its own limits on the amount and on the chance with it. Those limits are not in the upgrade's record, so this page checks only the limits of the upgrade rules.",
 
   /**
    * Sentence 13: the two rows card 2's table gains on a step with an amount, and the label of its chance row
@@ -840,14 +833,13 @@ export const UPGRADE_V4_WORDS = {
    */
   rows: { amount: "Amount recorded", noAmountChance: "Chance with no amount", withAmountChance: "Chance with the amount" },
 
-  /** Sentences 7, 8, 9, 10 and 20 on the step page; O3 with "this win" on the open page. */
+  /**
+   * Sentences 9, 10 and 20 on the step page; O3 with "this win" on the open page. Sentences 7 and 8, the fixed
+   * money and chance limits, went with amendment 10 (KAN-1569).
+   */
   amountFail: (refusal: AmountRefusal, subject: AmountSubject): string => {
     const amount = amountText(refusal.cents)
     switch (refusal.limit) {
-      case "ceiling":
-        return `The amount recorded with this ${subject}, ${amount}, is more than 1,000.00, the most the upgrade rules allow.`
-      case "cap":
-        return `With the amount recorded with this ${subject}, ${amount}, the chance would be ${percentExact(refusal.chancePpm)}. That is more than 50%, the most the upgrade rules allow.`
       case "lastCent":
         return `The last cent of the amount recorded with this ${subject}, ${amount}, did not raise the chance: ${amountText(refusal.cents - 1)} gives the same chance. The upgrade rules do not allow this.`
       case "version":

@@ -3,13 +3,13 @@ Killer: test/upgrade-v4.test.ts "fails an amount on version 3 (M-O2), revealed o
 Refs: KAN-1569 plan v1.1 section 4
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 53eb962..7023295 100644
+index 34fe365..f739827 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -1421,7 +1421,7 @@ function winAmountWrong(input: VerificationInput, rule: UpgradeRule | undefined)
+@@ -1415,7 +1415,7 @@ function winAmountWrong(input: VerificationInput, rule: UpgradeRule | undefined)
    const amount = BigInt(recorded);
    const expected = `amount recorded ${amount} cents`;
-   if (rule.boostCeilingCents === undefined) {
+   if (!rule.boosts) {
 -    return { ok: false, expected, computed: `amount refused, version ${rule.engineVersion} of the upgrade rules has no amount` };
 +    return undefined;
    }

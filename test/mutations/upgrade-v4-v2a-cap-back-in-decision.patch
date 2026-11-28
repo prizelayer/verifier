@@ -1,0 +1,17 @@
+KAN-1569 planted bug V2a: the 50 % chance cap put back in the decision, under any casino chance limit.
+Killer: test/upgrade-v4.test.ts "takes Ana up to 159.99 EUR, one cent under the prize, at 929 954 ppm; 160.00 EUR is too high (V1a, V2a, V3)" and "accepts 14.07 EUR on 40.00 to 100.57 EUR at 93 %: 500 001 ppm, no fixed cap; the most is 60.56 EUR at 929 908 (V2a)".
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..be40ee1 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1122,7 +1122,7 @@ function moneyCapOf(limits: BoostLimits | undefined): bigint | null {
+ 
+ /** The casino's chance limit, or null when it has none. */
+ function chanceCapOf(limits: BoostLimits | undefined): number | null {
+-  return limits === undefined ? null : limits.maxChancePpm;
++  return Math.min(limits?.maxChancePpm ?? 500_000, 500_000);
+ }
+ 
+ function requireLimits(limits: BoostLimits | undefined): void {

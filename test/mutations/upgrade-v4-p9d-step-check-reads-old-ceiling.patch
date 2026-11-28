@@ -1,0 +1,17 @@
+KAN-1569 planted bug P9d: the step check still reads the removed ceiling field, so a version 4 step with an amount fails as a version with none.
+Killer: test/upgrade-v4.test.ts "verifies Ana's step: 21.28 EUR recorded on box C, 288 016 ppm".
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..7c42105 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2368,7 +2368,7 @@ async function verifyStepChecked(input: UpgradeStepInput, options: UpgradeStepOp
+   // The amount recorded with the step. A version with no amount needs only its rule to check it: the amount
+   // must be absent. On a version with one, the limits need the two values, so they wait for the target.
+   const recordedAmount = expected.boostCents === undefined ? undefined : BigInt(expected.boostCents);
+-  const boosts = rule?.boosts === true;
++  const boosts = (rule as { boostCeilingCents?: number } | undefined)?.boostCeilingCents !== undefined;
+   const amountWaits = (why: string) => {
+     if (boosts || rule === undefined) skip('boostAmount', why);
+   };

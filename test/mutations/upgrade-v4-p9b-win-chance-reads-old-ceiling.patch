@@ -1,0 +1,17 @@
+KAN-1569 planted bug P9b: the chance of an upgraded win still reads the removed ceiling field, so an amount on version 4 is left out of the chance.
+Killer: test/upgrade-v4.test.ts "verifies Ana's win with 21.28 EUR recorded, and is pending with the seed locked (M-O1)" and "verifies the wins the old ceiling and the old cap failed: 1,000.01 EUR at 483 605, 67.53 EUR at 500 015 (P9b, P9c)".
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..8605337 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1394,7 +1394,7 @@ function upgradeWinSlot(
+  * are checked first, by {@link winAmountWrong}.
+  */
+ function winChancePpm(edition: UpgradeEditionOdds, rule: UpgradeRule, stakedSlot: number, offer: UpgradeOffer, boostCents: bigint): number {
+-  if (!rule.boosts || boostCents === 0n) return offer.chancePpm;
++  if ((rule as { boostCeilingCents?: number }).boostCeilingCents === undefined || boostCents === 0n) return offer.chancePpm;
+   return boostChancePpm(boostStepOf(edition, rule, stepRate(edition, rule), stakedSlot, offer.targetSlotIndex), boostCents);
+ }
+ 

@@ -1,0 +1,17 @@
+KAN-1569 planted bug V1a: the 1,000.00 EUR ceiling put back in the decision, as the money limit when the casino has none.
+Killer: test/upgrade-v4.test.ts "accepts 1,000.01 EUR on 40.00 to 2,000.00 EUR at 483 605 ppm; the most is 1,959.99 EUR at 929 996 (V1a)".
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..9f58081 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1117,7 +1117,7 @@ export function boostChancePpm(step: BoostStep, boostCents: bigint): number {
+ 
+ /** The casino's money limit, or null when it has none. */
+ function moneyCapOf(limits: BoostLimits | undefined): bigint | null {
+-  return limits === undefined ? null : limits.maxCents;
++  return limits?.maxCents ?? 100_000n;
+ }
+ 
+ /** The casino's chance limit, or null when it has none. */

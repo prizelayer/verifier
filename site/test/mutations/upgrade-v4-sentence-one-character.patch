@@ -1,12 +1,13 @@
 diff --git a/site/src/words.ts b/site/src/words.ts
+index 66dd25a..320171d 100644
 --- a/site/src/words.ts
 +++ b/site/src/words.ts
-@@ -784,7 +784,7 @@
+@@ -774,7 +774,7 @@ export const UPGRADE_V4_WORDS = {
        boostAmount:
          amountCents === undefined
            ? "No amount was recorded with this upgrade."
--          : `The amount recorded with this upgrade, ${amountText(amountCents)}, is within the limits of the upgrade rules. It is at most 1,000.00, and the chance with it is at most 50%. Its last cent raised the chance, so no smaller amount gives the same chance.`,
-+          : `The amount recorded with this upgrade, ${amountText(amountCents)}, is within the limit of the upgrade rules. It is at most 1,000.00, and the chance with it is at most 50%. Its last cent raised the chance, so no smaller amount gives the same chance.`,
+-          : `The amount recorded with this upgrade, ${amountText(amountCents)}, is within the limits of the upgrade rules. The value you gave up plus the amount is less than the value of the item you chose. Its last cent raised the chance, so no smaller amount gives the same chance.`,
++          : `The amount recorded with this upgrade, ${amountText(amountCents)}, is within the limit of the upgrade rules. The value you gave up plus the amount is less than the value of the item you chose. Its last cent raised the chance, so no smaller amount gives the same chance.`,
      },
      fail: {
        upgradeTarget:
