@@ -242,9 +242,8 @@ of version 3:
   so a recorded amount is checked against the two rules above, never the casino's limits. In this library
   either limit may be `null` while the other is set (`BoostLimits`); a casino can set one limit alone on the
   platform only once the platform's change for it (KAN-1569) has landed;
-- version 4's earlier text had a fixed limit of 1,000.00 EUR and 50 %. ADR-KAN-1154 amendment 10 removes
-  both; it is part of the documentation once its pull request (documentation #1136) lands. A step recorded
-  under the old limits still verifies here.
+- version 4's earlier text had a fixed limit of 1,000.00 EUR on the amount and of 50 % on its chance. Both
+  are removed from the rules of version 4. A step recorded under the old limits still verifies here.
 
 On the published records the amount is a **decimal string** of whole cents, from `"1"`, with no sign and no
 leading zero, like every other published cents value: `boostCents` on a step, and `stepBoostCents` on an
