@@ -1809,15 +1809,13 @@ describe('the version 4 sections of the fixture (KAN-1569)', () => {
     for (const field of ['boostCeilingCents', 'boostMaxChancePpm']) assert.ok(!(field in (rule as object)), `the rule has no ${field}`);
   });
 
-  it('is still the copy from before the platform dropped the two fixed limits (replace at the fixture copy)', () => {
-    // KAN-1569 PR-V: the fixture is copied later, byte for byte, from the platform's regenerated file. Until
-    // then its constants still name 100 000 cents and 500 000 ppm, which no check reads; every case writes
-    // them as its casino's limits, so each case's numbers stand. When this fails, the fixture moved: assert
-    // here that both constants are absent, as the rule's are above.
+  it('is the copy from after the platform dropped the two fixed limits', () => {
+    // The fixture is the platform's file for version 4 with no fixed limit, so its constants name neither a cash
+    // ceiling nor a chance cap, as the rule above names none. A copy that still carried them is an older file.
+    // Refs: KAN-1569 PR-V
     for (const [name, body] of BOOST_SECTIONS) {
       const c = body.constants as Record<string, unknown>;
-      assert.equal(c.boostCeilingCents, 100_000, name);
-      assert.equal(c.boostMaxChancePpm, 500_000, name);
+      for (const field of ['boostCeilingCents', 'boostMaxChancePpm']) assert.ok(!(field in c), `${name} has no ${field}`);
     }
   });
 
@@ -1835,12 +1833,22 @@ describe('the version 4 sections of the fixture (KAN-1569)', () => {
     assert.equal(await commitment(bytesFromHex(BOOST_CHANCE.serverSeedHex)), BOOST_CHANCE.commitmentHex);
   });
 
-  it('has the families platform P1 named', () => {
+  it('has the families the platform named', () => {
     assert.deepEqual(
       BOOST_SECTIONS.map(([name, body]) => [name, body.families.map((family) => family.id)]),
       [
         ['upgradeBoostChance', ['boost-box-c-9400', 'boost-box-a-9300', 'boost-9990']],
-        ['upgradeBoostLimits', ['boost-limits-box-a-9300', 'boost-limits-box-c-9400', 'boost-limits-minimum-edge-9300', 'boost-limits-exact-9300']],
+        [
+          'upgradeBoostLimits',
+          [
+            'boost-limits-box-a-9300',
+            'boost-limits-box-c-9400',
+            'boost-limits-minimum-edge-9300',
+            'boost-limits-exact-9300',
+            'boost-limits-none-box-a-9300',
+            'boost-limits-none-9990',
+          ],
+        ],
       ],
     );
   });

@@ -3425,7 +3425,7 @@
   },
   "upgradeBoostChance": {
     "specification": "specs/rng-fairness.md §4b — version 4, the chance with an amount",
-    "note": "p(b) = the ceiling of R · 1,000,000 · (s + b) / (10,000 · t): version 3's chance from the stake plus the amount, so p(0) is version 3's chance. An amount b of at least 1 cent is accepted only when b <= boostCeilingCents (constants), b <= casinoMaxCents, p(b) <= boostMaxChancePpm (constants), p(b) <= casinoMaxChancePpm, and p(b) > p(b - 1) (the lost-cent rule); nothing is accepted when p(0) < minChancePpm, and no amount reaches the target's value. boostMaxCents of a case is the highest amount it accepts, 0 when none; a refused amount carries it. The word of a refused amount: above boostMaxCents it is boost_too_high, decided before its chance is computed, so before the lost-cent rule is read; boost_cent_lost is only for an amount at or under boostMaxCents; a step with p(0) < minChancePpm answers boost_too_high with boostMaxCents 0. A key of N points costs the least amount b with p(b) >= p(0) + N · 10,000 ppm, and is listed only when that amount is accepted: a key is hidden, never cut down to a limit. R is version 3's: compute it from the slots and the price, never read stepRtpBps. A drawn step is won ⇔ v < p, as in upgradeStep, under the engine's limits only (a step's record carries no casino limit).",
+    "note": "p(b) = the ceiling of R · 1,000,000 · (s + b) / (10,000 · t): version 3's chance from the stake plus the amount, so p(0) is version 3's chance. An amount b of at least 1 cent is accepted only when s + b < t, b <= casinoMaxCents, p(b) <= casinoMaxChancePpm, and p(b) > p(b - 1) (the lost-cent rule); a casino limit of null is no limit of that kind, and a case without the member is malformed; nothing is accepted when p(0) < minChancePpm. The engine has no fixed limit of its own. boostMaxCents of a case is the highest amount it accepts, 0 when none; a refused amount carries it. The word of a refused amount: above boostMaxCents it is boost_too_high, decided before its chance is computed, so before the lost-cent rule is read; boost_cent_lost is only for an amount at or under boostMaxCents; a step with p(0) < minChancePpm answers boost_too_high with boostMaxCents 0. A key of N points costs the least amount b with p(b) >= p(0) + N · 10,000 ppm, and is listed only when that amount is accepted: a key is hidden, never cut down to a limit. R is version 3's: compute it from the slots and the price, never read stepRtpBps. A drawn step is won ⇔ v < p, as in upgradeStep, with no casino limit (a step's record carries none).",
     "serverSeedHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
     "commitmentHex": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
     "constants": {
@@ -3435,9 +3435,7 @@
       "minChancePpm": 1000,
       "offerMinChancePpm": 1000,
       "stepRtpCapBps": 9990,
-      "stepRtpFloorBps": 9300,
-      "boostCeilingCents": 100000,
-      "boostMaxChancePpm": 500000
+      "stepRtpFloorBps": 9300
     },
     "families": [
       {
@@ -3771,7 +3769,7 @@
   },
   "upgradeBoostLimits": {
     "specification": "specs/rng-fairness.md §4b — version 4, the limits and the keys",
-    "note": "p(b) = the ceiling of R · 1,000,000 · (s + b) / (10,000 · t): version 3's chance from the stake plus the amount, so p(0) is version 3's chance. An amount b of at least 1 cent is accepted only when b <= boostCeilingCents (constants), b <= casinoMaxCents, p(b) <= boostMaxChancePpm (constants), p(b) <= casinoMaxChancePpm, and p(b) > p(b - 1) (the lost-cent rule); nothing is accepted when p(0) < minChancePpm, and no amount reaches the target's value. boostMaxCents of a case is the highest amount it accepts, 0 when none; a refused amount carries it. The word of a refused amount: above boostMaxCents it is boost_too_high, decided before its chance is computed, so before the lost-cent rule is read; boost_cent_lost is only for an amount at or under boostMaxCents; a step with p(0) < minChancePpm answers boost_too_high with boostMaxCents 0. A key of N points costs the least amount b with p(b) >= p(0) + N · 10,000 ppm, and is listed only when that amount is accepted: a key is hidden, never cut down to a limit. R is version 3's: compute it from the slots and the price, never read stepRtpBps. A drawn step is won ⇔ v < p, as in upgradeStep, under the engine's limits only (a step's record carries no casino limit).",
+    "note": "p(b) = the ceiling of R · 1,000,000 · (s + b) / (10,000 · t): version 3's chance from the stake plus the amount, so p(0) is version 3's chance. An amount b of at least 1 cent is accepted only when s + b < t, b <= casinoMaxCents, p(b) <= casinoMaxChancePpm, and p(b) > p(b - 1) (the lost-cent rule); a casino limit of null is no limit of that kind, and a case without the member is malformed; nothing is accepted when p(0) < minChancePpm. The engine has no fixed limit of its own. boostMaxCents of a case is the highest amount it accepts, 0 when none; a refused amount carries it. The word of a refused amount: above boostMaxCents it is boost_too_high, decided before its chance is computed, so before the lost-cent rule is read; boost_cent_lost is only for an amount at or under boostMaxCents; a step with p(0) < minChancePpm answers boost_too_high with boostMaxCents 0. A key of N points costs the least amount b with p(b) >= p(0) + N · 10,000 ppm, and is listed only when that amount is accepted: a key is hidden, never cut down to a limit. R is version 3's: compute it from the slots and the price, never read stepRtpBps. A drawn step is won ⇔ v < p, as in upgradeStep, with no casino limit (a step's record carries none).",
     "constants": {
       "engineType": "single_draw_weighted_table_fair_upgrade",
       "engineVersion": 4,
@@ -3779,14 +3777,12 @@
       "minChancePpm": 1000,
       "offerMinChancePpm": 1000,
       "stepRtpCapBps": 9990,
-      "stepRtpFloorBps": 9300,
-      "boostCeilingCents": 100000,
-      "boostMaxChancePpm": 500000
+      "stepRtpFloorBps": 9300
     },
     "families": [
       {
         "id": "boost-limits-box-a-9300",
-        "note": "Box A, R = 9300. 40 -> 2,000 EUR: the ceiling binds, 1,000.00 EUR is accepted at 483600 and 1,000.01 EUR refused, keys at 107.53, 215.06 and 537.64 EUR. 40 -> 200 EUR: the cap binds at 67.52 EUR. A casino's money limit of 200.00 EUR hides +10 and +25 on 40 -> 2,000; a chance limit of 300000 hides +25 on 40 -> 200, and a chance limit of 286022 is met exactly by +10 at 21.51 EUR, which is listed; 21.52 EUR gives 286068 and is refused. 40 -> 100,000 EUR is 372 ppm with no money, under the minimum: no amount, no key.",
+        "note": "Box A, R = 9300, under a casino's limits of 1,000.00 EUR and 500000 (the engine's own until amendment 10). 40 -> 2,000 EUR: the money limit binds, 1,000.00 EUR is accepted at 483600 and 1,000.01 EUR refused, keys at 107.53, 215.06 and 537.64 EUR. 40 -> 200 EUR: the chance limit binds at 67.52 EUR. A casino's money limit of 200.00 EUR hides +10 and +25 on 40 -> 2,000; a chance limit of 300000 hides +25 on 40 -> 200, and a chance limit of 286022 is met exactly by +10 at 21.51 EUR, which is listed; 21.52 EUR gives 286068 and is refused. 40 -> 100,000 EUR is 372 ppm with no money, under the minimum: no amount, no key.",
         "priceCents": "11333",
         "slots": [
           {
@@ -3821,7 +3817,7 @@
         "cases": [
           {
             "id": "ceiling-40-to-2000",
-            "note": "the engine's ceiling, 100000 cents",
+            "note": "a casino money limit of 100000 cents binds",
             "heldSlotIndex": 0,
             "targetSlotIndex": 3,
             "stakedBuyBackValueCents": 4000,
@@ -3872,7 +3868,7 @@
           },
           {
             "id": "cap-40-to-200",
-            "note": "the engine's cap, 500000 ppm",
+            "note": "a casino chance limit of 500000 ppm binds",
             "heldSlotIndex": 0,
             "targetSlotIndex": 1,
             "stakedBuyBackValueCents": 4000,
@@ -3923,7 +3919,7 @@
           },
           {
             "id": "casino-money-limit-40-to-2000",
-            "note": "the casino's 20000 cents is below the ceiling",
+            "note": "the casino's 20000 cents is below 100000",
             "heldSlotIndex": 0,
             "targetSlotIndex": 3,
             "stakedBuyBackValueCents": 4000,
@@ -3962,7 +3958,7 @@
           },
           {
             "id": "casino-chance-limit-40-to-200",
-            "note": "the casino's 300000 ppm is below the cap",
+            "note": "the casino's 300000 ppm is below 500000",
             "heldSlotIndex": 0,
             "targetSlotIndex": 1,
             "stakedBuyBackValueCents": 4000,
@@ -4086,7 +4082,7 @@
       },
       {
         "id": "boost-limits-box-c-9400",
-        "note": "Box C, R = 9400. 40 -> 1,000 EUR, its far step: 37600 with no money, keys at 53.20, 106.39 and 265.96 EUR, and the cap binds at 491.91 EUR. Under the old ceiling of 100.00 EUR, now a casino's own money limit, +10 and +25 are hidden, not cut down to 100.00 EUR.",
+        "note": "Box C, R = 9400. 40 -> 1,000 EUR, its far step: 37600 with no money, keys at 53.20, 106.39 and 265.96 EUR, and a casino chance limit of 500000 binds at 491.91 EUR. Under a casino money limit of 100.00 EUR, +10 and +25 are hidden, not cut down to 100.00 EUR.",
         "priceCents": "5000",
         "slots": [
           {
@@ -4111,7 +4107,7 @@
         "cases": [
           {
             "id": "far-step-40-to-1000",
-            "note": "every key fits; the cap binds",
+            "note": "every key fits; the chance limit binds",
             "heldSlotIndex": 0,
             "targetSlotIndex": 2,
             "stakedBuyBackValueCents": 4000,
@@ -4440,6 +4436,405 @@
                 "decision": "refused",
                 "refusal": "boost_too_high",
                 "boostMaxCents": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boost-limits-none-box-a-9300",
+        "note": "Box A, R = 9300, with no fixed limit (amendment 10): only s + b < t, the minimum and the lost cent bind. 40 -> 200 EUR with no casino limit: 159.99 EUR is the highest amount at 929954, 160.00 EUR reaches the target's value and is refused; +74 costs 159.14 EUR at 926001, +75 and +99 are out of reach and hidden. 40 -> 2,000 EUR: 1,000.01 EUR, refused under the old ceiling, is accepted at 483605, and the most is 1,959.99 EUR at 929996. One limit set, the other null: a money limit of 50.00 EUR alone gives 418500; a chance limit of 300000 alone stops at 24.51 EUR, 299972. 1,000 -> 100,000 EUR: 98,999.99 EUR gives 930000, and so do the amounts down to 98,999.90 EUR, so 98,999.90 EUR is the highest amount and 98,999.91 EUR is refused as too high.",
+        "priceCents": "11333",
+        "slots": [
+          {
+            "slotIndex": 0,
+            "probabilityPpm": 960000,
+            "buyBackValueCents": 4000
+          },
+          {
+            "slotIndex": 1,
+            "probabilityPpm": 30000,
+            "buyBackValueCents": 20000
+          },
+          {
+            "slotIndex": 2,
+            "probabilityPpm": 8000,
+            "buyBackValueCents": 100000
+          },
+          {
+            "slotIndex": 3,
+            "probabilityPpm": 1500,
+            "buyBackValueCents": 200000
+          },
+          {
+            "slotIndex": 4,
+            "probabilityPpm": 500,
+            "buyBackValueCents": 10000000
+          }
+        ],
+        "payoutTimesMillion": "10540000000",
+        "boxBps": 9300,
+        "stepRtpBps": 9300,
+        "cases": [
+          {
+            "id": "no-limits-40-to-200",
+            "note": "no casino limit: the target's value binds",
+            "heldSlotIndex": 0,
+            "targetSlotIndex": 1,
+            "stakedBuyBackValueCents": 4000,
+            "targetBuyBackValueCents": 20000,
+            "casinoMaxCents": null,
+            "casinoMaxChancePpm": null,
+            "plainChancePpm": 186000,
+            "boostMaxCents": 15999,
+            "keyPoints": [
+              5,
+              10,
+              25,
+              74,
+              75,
+              99
+            ],
+            "keys": [
+              {
+                "points": 5,
+                "boostCents": 1076,
+                "chancePpm": 236034,
+                "chanceCompact": "23.60%"
+              },
+              {
+                "points": 10,
+                "boostCents": 2151,
+                "chancePpm": 286022,
+                "chanceCompact": "28.60%"
+              },
+              {
+                "points": 25,
+                "boostCents": 5377,
+                "chancePpm": 436031,
+                "chanceCompact": "43.60%"
+              },
+              {
+                "points": 74,
+                "boostCents": 15914,
+                "chancePpm": 926001,
+                "chanceCompact": "92.60%"
+              }
+            ],
+            "amounts": [
+              {
+                "boostCents": 15914,
+                "decision": "accepted",
+                "chancePpm": 926001,
+                "chanceCompact": "92.60%"
+              },
+              {
+                "boostCents": 15999,
+                "decision": "accepted",
+                "chancePpm": 929954,
+                "chanceCompact": "92.99%"
+              },
+              {
+                "boostCents": 16000,
+                "decision": "refused",
+                "refusal": "boost_too_high",
+                "boostMaxCents": 15999
+              }
+            ]
+          },
+          {
+            "id": "no-limits-40-to-2000",
+            "note": "the old ceiling's 100001 cents is now accepted",
+            "heldSlotIndex": 0,
+            "targetSlotIndex": 3,
+            "stakedBuyBackValueCents": 4000,
+            "targetBuyBackValueCents": 200000,
+            "casinoMaxCents": null,
+            "casinoMaxChancePpm": null,
+            "plainChancePpm": 18600,
+            "boostMaxCents": 195999,
+            "keyPoints": [
+              10,
+              75,
+              99
+            ],
+            "keys": [
+              {
+                "points": 10,
+                "boostCents": 21506,
+                "chancePpm": 118603,
+                "chanceCompact": "11.86%"
+              },
+              {
+                "points": 75,
+                "boostCents": 161291,
+                "chancePpm": 768604,
+                "chanceCompact": "76.86%"
+              }
+            ],
+            "amounts": [
+              {
+                "boostCents": 100001,
+                "decision": "accepted",
+                "chancePpm": 483605,
+                "chanceCompact": "48.36%"
+              },
+              {
+                "boostCents": 195999,
+                "decision": "accepted",
+                "chancePpm": 929996,
+                "chanceCompact": "92.99%"
+              },
+              {
+                "boostCents": 196000,
+                "decision": "refused",
+                "refusal": "boost_too_high",
+                "boostMaxCents": 195999
+              }
+            ]
+          },
+          {
+            "id": "money-limit-only-40-to-200",
+            "note": "a money limit of 5000 cents and no chance limit",
+            "heldSlotIndex": 0,
+            "targetSlotIndex": 1,
+            "stakedBuyBackValueCents": 4000,
+            "targetBuyBackValueCents": 20000,
+            "casinoMaxCents": 5000,
+            "casinoMaxChancePpm": null,
+            "plainChancePpm": 186000,
+            "boostMaxCents": 5000,
+            "keyPoints": [
+              5,
+              10,
+              25
+            ],
+            "keys": [
+              {
+                "points": 5,
+                "boostCents": 1076,
+                "chancePpm": 236034,
+                "chanceCompact": "23.60%"
+              },
+              {
+                "points": 10,
+                "boostCents": 2151,
+                "chancePpm": 286022,
+                "chanceCompact": "28.60%"
+              }
+            ],
+            "amounts": [
+              {
+                "boostCents": 5000,
+                "decision": "accepted",
+                "chancePpm": 418500,
+                "chanceCompact": "41.85%"
+              },
+              {
+                "boostCents": 5001,
+                "decision": "refused",
+                "refusal": "boost_too_high",
+                "boostMaxCents": 5000
+              }
+            ]
+          },
+          {
+            "id": "chance-limit-only-40-to-200",
+            "note": "a chance limit of 300000 and no money limit",
+            "heldSlotIndex": 0,
+            "targetSlotIndex": 1,
+            "stakedBuyBackValueCents": 4000,
+            "targetBuyBackValueCents": 20000,
+            "casinoMaxCents": null,
+            "casinoMaxChancePpm": 300000,
+            "plainChancePpm": 186000,
+            "boostMaxCents": 2451,
+            "keyPoints": [
+              5,
+              10,
+              25
+            ],
+            "keys": [
+              {
+                "points": 5,
+                "boostCents": 1076,
+                "chancePpm": 236034,
+                "chanceCompact": "23.60%"
+              },
+              {
+                "points": 10,
+                "boostCents": 2151,
+                "chancePpm": 286022,
+                "chanceCompact": "28.60%"
+              }
+            ],
+            "amounts": [
+              {
+                "boostCents": 2451,
+                "decision": "accepted",
+                "chancePpm": 299972,
+                "chanceCompact": "29.99%"
+              },
+              {
+                "boostCents": 2452,
+                "decision": "refused",
+                "refusal": "boost_too_high",
+                "boostMaxCents": 2451
+              }
+            ]
+          },
+          {
+            "id": "lost-cent-at-the-top-1000-to-100000",
+            "note": "the lost cent at the no-limit maximum",
+            "heldSlotIndex": 2,
+            "targetSlotIndex": 4,
+            "stakedBuyBackValueCents": 100000,
+            "targetBuyBackValueCents": 10000000,
+            "casinoMaxCents": null,
+            "casinoMaxChancePpm": null,
+            "plainChancePpm": 9300,
+            "boostMaxCents": 9899990,
+            "keyPoints": [
+              5,
+              10,
+              25
+            ],
+            "keys": [
+              {
+                "points": 5,
+                "boostCents": 537624,
+                "chancePpm": 59300,
+                "chanceCompact": "5.93%"
+              },
+              {
+                "points": 10,
+                "boostCents": 1075259,
+                "chancePpm": 109300,
+                "chanceCompact": "10.93%"
+              },
+              {
+                "points": 25,
+                "boostCents": 2688162,
+                "chancePpm": 259300,
+                "chanceCompact": "25.93%"
+              }
+            ],
+            "amounts": [
+              {
+                "boostCents": 9899989,
+                "decision": "refused",
+                "refusal": "boost_cent_lost",
+                "boostMaxCents": 9899990
+              },
+              {
+                "boostCents": 9899990,
+                "decision": "accepted",
+                "chancePpm": 930000,
+                "chanceCompact": "93.00%"
+              },
+              {
+                "boostCents": 9899991,
+                "decision": "refused",
+                "refusal": "boost_too_high",
+                "boostMaxCents": 9899990
+              },
+              {
+                "boostCents": 9899999,
+                "decision": "refused",
+                "refusal": "boost_too_high",
+                "boostMaxCents": 9899990
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boost-limits-none-9990",
+        "note": "The box above 99.90 % of boost-9990, R = 9990, with no casino limit. 40 EUR for 39,960.04 EUR is 1000 with no money; +99 costs 39,600.00 EUR at 991000 and is served; 39,920.00 EUR is the highest amount at 999000. 1,000.00 EUR, the old ceiling, was refused as too high (the old highest was 999.97 EUR), and is now refused by the lost-cent rule.",
+        "priceCents": "4005",
+        "slots": [
+          {
+            "slotIndex": 0,
+            "probabilityPpm": 999999,
+            "buyBackValueCents": 4000
+          },
+          {
+            "slotIndex": 1,
+            "probabilityPpm": 1,
+            "buyBackValueCents": 3996004
+          }
+        ],
+        "payoutTimesMillion": "4003992004",
+        "boxBps": 9997,
+        "stepRtpBps": 9990,
+        "cases": [
+          {
+            "id": "no-limits-plus-99",
+            "note": "a +99 key on a 99.90 % box",
+            "heldSlotIndex": 0,
+            "targetSlotIndex": 1,
+            "stakedBuyBackValueCents": 4000,
+            "targetBuyBackValueCents": 3996004,
+            "casinoMaxCents": null,
+            "casinoMaxChancePpm": null,
+            "plainChancePpm": 1000,
+            "boostMaxCents": 3992000,
+            "keyPoints": [
+              5,
+              10,
+              25,
+              99
+            ],
+            "keys": [
+              {
+                "points": 5,
+                "boostCents": 199997,
+                "chancePpm": 51000,
+                "chanceCompact": "5.10%"
+              },
+              {
+                "points": 10,
+                "boostCents": 399997,
+                "chancePpm": 101000,
+                "chanceCompact": "10.10%"
+              },
+              {
+                "points": 25,
+                "boostCents": 999998,
+                "chancePpm": 251000,
+                "chanceCompact": "25.10%"
+              },
+              {
+                "points": 99,
+                "boostCents": 3960000,
+                "chancePpm": 991000,
+                "chanceCompact": "99.10%"
+              }
+            ],
+            "amounts": [
+              {
+                "boostCents": 100000,
+                "decision": "refused",
+                "refusal": "boost_cent_lost",
+                "boostMaxCents": 3992000
+              },
+              {
+                "boostCents": 3960000,
+                "decision": "accepted",
+                "chancePpm": 991000,
+                "chanceCompact": "99.10%"
+              },
+              {
+                "boostCents": 3992000,
+                "decision": "accepted",
+                "chancePpm": 999000,
+                "chanceCompact": "99.90%"
+              },
+              {
+                "boostCents": 3992001,
+                "decision": "refused",
+                "refusal": "boost_too_high",
+                "boostMaxCents": 3992000
               }
             ]
           }
