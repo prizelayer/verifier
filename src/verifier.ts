@@ -720,20 +720,6 @@ export const UPGRADE_CAVEATS_BY_VERSION: Readonly<Record<number, UpgradeVersionC
   4: UPGRADE_V4_CAVEATS,
 });
 
-/**
- * The most a version 4 step may record as the amount added to the value staked, in cents (1,000.00). A
- * casino may set a lower limit; the step's record does not carry it, so a check here holds only this one.
- * Refs: KAN-1569, ADR-KAN-1154 amendment 9 §9.3
- */
-export const UPGRADE_BOOST_CEILING_CENTS = 100_000;
-
-/**
- * The highest chance a version 4 step may reach with an amount, in ppm (50 %). It binds only an amount: a
- * step with no amount is a version 3 step, and its chance may be higher.
- * Refs: KAN-1569, ADR-KAN-1154 amendment 9 §9.3
- */
-export const UPGRADE_BOOST_MAX_CHANCE_PPM = 500_000;
-
 /** The highest rate of a version 3 step, in basis points (99.90 %): a step never gives the player the edge. */
 export const UPGRADE_STEP_RTP_CAP_BPS = 9_990;
 
@@ -755,8 +741,9 @@ export interface UpgradeOffer {
  * box or only the next one up; `maxSteps` is the limit on steps in a row, or `null` for none. The step's
  * return is `stepRtpBps` when the version fixes it, and otherwise the box's own rate, between
  * `stepRtpFloorBps` and `stepRtpCapBps` ({@link upgradeStepRateBps}). `roundsUp` says which way the chance
- * is rounded to a whole ppm. A version on which a step may record an amount added to the value staked has
- * the engine's two limits on it: `boostCeilingCents` and `boostMaxChancePpm` ({@link boostStepLimits}).
+ * is rounded to a whole ppm. `boosts` says whether a step may record an amount added to the value staked
+ * ({@link boostStepLimits}). Every row states it: a missing limit once stood for "no amount", and version 4
+ * has no fixed limit, so the answer is a field of its own.
  */
 export interface UpgradeRule {
   engineVersion: number;
@@ -768,8 +755,7 @@ export interface UpgradeRule {
   stepRtpCapBps: number | null;
   stepRtpFloorBps: number | null;
   roundsUp: boolean;
-  boostCeilingCents?: number;
-  boostMaxChancePpm?: number;
+  boosts: boolean;
 }
 
 /**
@@ -778,8 +764,9 @@ export interface UpgradeRule {
  * closed). Version 2 lets a step name any strictly higher value at 1 % or more. Version 3 has no limit on
  * steps, a minimum of 0.1 % for a named target and the single offer, and a chance at the rate of the step's
  * own box, rounded up, so every step gives back at least that rate. Version 4 is version 3 plus an amount
- * the step may record, added to the value staked, within the two limits of the engine.
- * Refs: KAN-1567, KAN-1751, KAN-1569, ADR-KAN-1154 amendments 4, 8 and 9
+ * the step may record, added to the value staked, with no fixed limit of its own: the value staked plus the
+ * amount stays under the target's value, and the amount's last cent raises the chance.
+ * Refs: KAN-1567, KAN-1751, KAN-1569, ADR-KAN-1154 amendments 4, 8, 9 and 10
  */
 export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
   Object.freeze({
@@ -792,6 +779,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
     stepRtpCapBps: null,
     stepRtpFloorBps: null,
     roundsUp: false,
+    boosts: false,
   }),
   Object.freeze({
     engineVersion: 2,
@@ -803,6 +791,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
     stepRtpCapBps: null,
     stepRtpFloorBps: null,
     roundsUp: false,
+    boosts: false,
   }),
   Object.freeze({
     engineVersion: 3,
@@ -814,6 +803,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
     stepRtpCapBps: UPGRADE_STEP_RTP_CAP_BPS,
     stepRtpFloorBps: UPGRADE_STEP_RTP_FLOOR_BPS,
     roundsUp: true,
+    boosts: false,
   }),
   Object.freeze({
     engineVersion: 4,
@@ -825,8 +815,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
     stepRtpCapBps: UPGRADE_STEP_RTP_CAP_BPS,
     stepRtpFloorBps: UPGRADE_STEP_RTP_FLOOR_BPS,
     roundsUp: true,
-    boostCeilingCents: UPGRADE_BOOST_CEILING_CENTS,
-    boostMaxChancePpm: UPGRADE_BOOST_MAX_CHANCE_PPM,
+    boosts: true,
   }),
 ]);
 
@@ -1066,12 +1055,15 @@ export interface BoostStep {
 }
 
 /**
- * A casino's own two limits on an amount. The engine's two limits always apply as well and the lower of
- * each pair wins, so a casino can only lower them. Absent means the engine's limits alone.
+ * A casino's own two limits on an amount, each one alone: `null` is "no limit of the casino", for that limit
+ * only, never 0 and never the other limit's value. Both fields must be given, so a forgotten one throws
+ * instead of reading as "no limit". Absent as a whole means the casino has neither. The engine has no fixed
+ * limit of its own; the value staked plus the amount stays under the target's value whatever they say.
+ * Refs: KAN-1569 plan v1.1 point 4
  */
 export interface BoostLimits {
-  maxCents: bigint;
-  maxChancePpm: number;
+  maxCents: bigint | null;
+  maxChancePpm: number | null;
 }
 
 /** Why an amount is refused, in the words of the platform's answer. */
@@ -1093,12 +1085,10 @@ export interface BoostKey {
 const PPM_PER_POINT = 10_000;
 
 /** The rule of a version on which a step may record an amount, or a refusal naming the version. */
-function boostRuleOf(engineVersion: number): UpgradeRule & { boostCeilingCents: number; boostMaxChancePpm: number } {
+function boostRuleOf(engineVersion: number): UpgradeRule {
   const rule = requireRule(engineVersion);
-  if (rule.boostCeilingCents === undefined || rule.boostMaxChancePpm === undefined) {
-    throw new Error(`version ${engineVersion} of the upgrade rules has no amount to add`);
-  }
-  return rule as UpgradeRule & { boostCeilingCents: number; boostMaxChancePpm: number };
+  if (!rule.boosts) throw new Error(`version ${engineVersion} of the upgrade rules has no amount to add`);
+  return rule;
 }
 
 /**
@@ -1125,30 +1115,31 @@ export function boostChancePpm(step: BoostStep, boostCents: bigint): number {
   return upgradeChancePpm(step.stakedCents + boostCents, step.targetCents, step.rateBps, rule.roundsUp);
 }
 
-function moneyCapOf(rule: { boostCeilingCents: number }, limits: BoostLimits | undefined): bigint {
-  const engine = BigInt(rule.boostCeilingCents);
-  return limits === undefined || limits.maxCents >= engine ? engine : limits.maxCents;
+/** The casino's money limit, or null when it has none. */
+function moneyCapOf(limits: BoostLimits | undefined): bigint | null {
+  return limits === undefined ? null : limits.maxCents;
 }
 
-function chanceCapOf(rule: { boostMaxChancePpm: number }, limits: BoostLimits | undefined): number {
-  return limits === undefined ? rule.boostMaxChancePpm : Math.min(rule.boostMaxChancePpm, limits.maxChancePpm);
+/** The casino's chance limit, or null when it has none. */
+function chanceCapOf(limits: BoostLimits | undefined): number | null {
+  return limits === undefined ? null : limits.maxChancePpm;
 }
 
 function requireLimits(limits: BoostLimits | undefined): void {
   if (limits === undefined) return;
-  if (typeof limits.maxCents !== 'bigint' || limits.maxCents < 0n) {
-    throw new Error(`a casino's money limit is a whole number of cents, 0 or more, was ${String(limits.maxCents)}`);
+  if (limits.maxCents !== null && (typeof limits.maxCents !== 'bigint' || limits.maxCents < 0n)) {
+    throw new Error(`a casino's money limit is a whole number of cents, 0 or more, or null for none, was ${String(limits.maxCents)}`);
   }
-  if (!Number.isInteger(limits.maxChancePpm) || limits.maxChancePpm < 0) {
-    throw new Error(`a casino's chance limit is a whole number of ppm, 0 or more, was ${limits.maxChancePpm}`);
+  if (limits.maxChancePpm !== null && (!Number.isInteger(limits.maxChancePpm) || limits.maxChancePpm < 0)) {
+    throw new Error(`a casino's chance limit is a whole number of ppm, 0 or more, or null for none, was ${String(limits.maxChancePpm)}`);
   }
 }
 
-/** The money limit, and one cent below the target's value: the chance of anything more is not computed. */
-function highestComputable(step: BoostStep, rule: { boostCeilingCents: number }, limits: BoostLimits | undefined): bigint {
+/** The casino's money limit, if any, and one cent under the target's value: no chance is computed above it. */
+function highestComputable(step: BoostStep, limits: BoostLimits | undefined): bigint {
   const belowTarget = step.targetCents - step.stakedCents - 1n;
-  const money = moneyCapOf(rule, limits);
-  return money < belowTarget ? money : belowTarget;
+  const money = moneyCapOf(limits);
+  return money !== null && money < belowTarget ? money : belowTarget;
 }
 
 /** The largest amount in 0..`highest` whose chance is at most `cap`, or null when 0 is already above it. */
@@ -1178,21 +1169,22 @@ function leastReaching(step: BoostStep, chance: number, from: bigint, highest: b
 }
 
 /**
- * The highest amount `step` accepts, or 0 when it accepts none: at most the engine's and the casino's money
- * limits and one cent under the target's value, a chance of at most the engine's and the casino's chance
- * limits, and, of the amounts with that chance, the least, so its last cent raises the chance. 0 when the
- * chance with no amount is under the version's minimum: money never adds a target. Found by searching
+ * The highest amount `step` accepts, or 0 when it accepts none: one cent under the target's value, at most
+ * the casino's money limit when it has one, a chance of at most the casino's chance limit when it has one,
+ * and, of the amounts with that chance, the least, so its last cent raises the chance. 0 when the chance
+ * with no amount is under the version's minimum: money never adds a target. Found by searching
  * {@link boostChancePpm}, as the platform does, never by a second formula; the chance never falls as the
- * amount grows.
- * Refs: KAN-1569, ADR-KAN-1154 amendment 9 §9.3
+ * amount grows. With no limit at all, Ana's 40.00 for 200.00 at 93 % takes at most 159.99, at 929 954 ppm.
+ * Refs: KAN-1569, ADR-KAN-1154 amendment 9 §9.3, amendment 10
  */
 export function boostMaxCents(step: BoostStep, limits?: BoostLimits): bigint {
   const rule = boostRuleOf(step.engineVersion);
   requireLimits(limits);
   if (boostChancePpm(step, 0n) < rule.minChancePpm) return 0n;
-  const highest = highestComputable(step, rule, limits);
+  const highest = highestComputable(step, limits);
   if (highest < 1n) return 0n;
-  const top = mostWithin(step, chanceCapOf(rule, limits), highest);
+  const cap = chanceCapOf(limits);
+  const top = cap === null ? highest : mostWithin(step, cap, highest);
   if (top === null) return 0n;
   return leastReaching(step, boostChancePpm(step, top), 0n, top) as bigint;
 }
@@ -1207,7 +1199,6 @@ export function boostDecision(step: BoostStep, boostCents: bigint, limits?: Boos
   if (typeof boostCents !== 'bigint' || boostCents < 1n) {
     throw new Error(`an amount to decide on is at least 1 cent, was ${String(boostCents)}`);
   }
-  const rule = boostRuleOf(step.engineVersion);
   const max = boostMaxCents(step, limits);
   if (boostCents > max) return { decision: 'refused', refusal: 'boost_too_high', boostMaxCents: max };
   const chancePpm = boostChancePpm(step, boostCents);
@@ -1216,7 +1207,9 @@ export function boostDecision(step: BoostStep, boostCents: bigint, limits?: Boos
   }
   // The limits that only rise with the amount hold at max, so they hold here; checked again because an
   // accepted amount past a limit is the one answer this function must never give.
-  if (boostCents > moneyCapOf(rule, limits) || chancePpm > chanceCapOf(rule, limits)) {
+  const money = moneyCapOf(limits);
+  const cap = chanceCapOf(limits);
+  if ((money !== null && boostCents > money) || (cap !== null && chancePpm > cap)) {
     throw new Error(`${boostCents} cents pass a limit: the search and the limits disagree`);
   }
   return { decision: 'accepted', boostCents, chancePpm };
@@ -1230,9 +1223,9 @@ export function boostDecision(step: BoostStep, boostCents: bigint, limits?: Boos
  */
 export function boostKeyFor(step: BoostStep, points: number, limits?: BoostLimits): BoostKey | null {
   if (!Number.isInteger(points) || points < 1) throw new Error(`a key adds at least 1 point, was ${points}`);
-  const rule = boostRuleOf(step.engineVersion);
+  boostRuleOf(step.engineVersion);
   requireLimits(limits);
-  const highest = highestComputable(step, rule, limits);
+  const highest = highestComputable(step, limits);
   if (highest < 1n) return null;
   const wanted = boostChancePpm(step, 0n) + points * PPM_PER_POINT;
   const price = leastReaching(step, wanted, 1n, highest);
@@ -1249,55 +1242,46 @@ export function boostKeys(step: BoostStep, points: readonly number[], limits?: B
     .filter((key): key is BoostKey => key !== null);
 }
 
-/** The engine limit a recorded amount breaks, with the numbers the reports name. */
-export type BoostLimitFailure =
-  | { limit: 'reachesTarget' }
-  | { limit: 'ceiling'; chancePpm: number; ceilingCents: number }
-  | { limit: 'cap'; chancePpm: number; capPpm: number }
-  | { limit: 'lastCent'; chancePpm: number };
+/** The rule of the upgrade a recorded amount breaks, with the numbers the reports name. */
+export type BoostLimitFailure = { limit: 'reachesTarget' } | { limit: 'lastCent'; chancePpm: number };
 
 /** {@link boostStepLimits}: the chance of the amount when every limit holds, or the first limit it breaks. */
 export type BoostLimitResult = { ok: true; chancePpm: number } | ({ ok: false } & BoostLimitFailure);
 
 /**
- * The engine's limits on an amount a step RECORDS, in the order a reader meets them (plan v1.1 §2.2): the
- * value staked plus the amount stays under the target's value; the amount is at most the ceiling; its chance
- * is at most the cap; and its last cent raised the chance (only `b` against `b − 1`). With no amount (0) only
- * the first applies, and it holds for every target. The minimum is not here: it is read on the chance with no
- * amount, by the target check that runs first ({@link upgradeTargets} at the version's minimum), so one line
- * holds it (the go's SHOULD 3). The casino's own limits are not part of the record, so they are not checked.
+ * The rules on an amount a step RECORDS, in the order a reader meets them (plan v1.1 §2.2): the value staked
+ * plus the amount stays under the target's value; and its last cent raised the chance (only `b` against
+ * `b − 1`). With no amount (0) only the first applies, and it holds for every target. Version 4 has no fixed
+ * money limit and no fixed chance limit (ADR-KAN-1154 amendment 10): with the first rule and the box's rate
+ * of at most 99.90 %, the chance is never more than that rate. The minimum is not here: it is read on the
+ * chance with no amount, by the target check that runs first ({@link upgradeTargets} at the version's
+ * minimum), so one line holds it (the go's SHOULD 3). The casino's own limits are not part of the record, so
+ * they are not checked.
  *
  * Used by the step check and by the check of an upgraded win alike, so the two cannot disagree on a limit.
- * Refs: KAN-1569 plan v1.1 L10, ADR-KAN-1154 amendment 9 §9.8
+ * Refs: KAN-1569 plan v1.1 L10, ADR-KAN-1154 amendment 9 §9.8, amendment 10
  */
 export function boostStepLimits(step: BoostStep, boostCents: bigint): BoostLimitResult {
-  const rule = boostRuleOf(step.engineVersion);
+  boostRuleOf(step.engineVersion);
   if (typeof boostCents !== 'bigint' || boostCents < 0n) {
     throw new Error(`a recorded amount is a whole number of cents, 0 or more, was ${String(boostCents)}`);
   }
   if (step.stakedCents + boostCents >= step.targetCents) return { ok: false, limit: 'reachesTarget' };
   const chancePpm = boostChancePpm(step, boostCents);
   if (boostCents === 0n) return { ok: true, chancePpm };
-  if (boostCents > BigInt(rule.boostCeilingCents)) return { ok: false, limit: 'ceiling', chancePpm, ceilingCents: rule.boostCeilingCents };
-  if (chancePpm > rule.boostMaxChancePpm) return { ok: false, limit: 'cap', chancePpm, capPpm: rule.boostMaxChancePpm };
   if (chancePpm <= boostChancePpm(step, boostCents - 1n)) return { ok: false, limit: 'lastCent', chancePpm };
   return { ok: true, chancePpm };
 }
 
 /**
  * A broken limit in the words the reports use. The page reads them (site `words.ts`), so each form is fixed:
- * `the value staked plus <b> cents reaches the target's value`, `<b> cents is above the ceiling of <c> cents`,
- * `<b> cents gives a chance of <p> ppm, above the cap of <c> ppm`, `the last cent of <b> cents raises nothing:
+ * `the value staked plus <b> cents reaches the target's value`, `the last cent of <b> cents raises nothing:
  * <b − 1> cents give <p> ppm too`.
  */
 function boostLimitWhy(failure: BoostLimitFailure, boostCents: bigint): string {
   switch (failure.limit) {
     case 'reachesTarget':
       return `the value staked plus ${boostCents} cents reaches the target's value`;
-    case 'ceiling':
-      return `${boostCents} cents is above the ceiling of ${failure.ceilingCents} cents`;
-    case 'cap':
-      return `${boostCents} cents gives a chance of ${failure.chancePpm} ppm, above the cap of ${failure.capPpm} ppm`;
     case 'lastCent':
       return `the last cent of ${boostCents} cents raises nothing: ${boostCents - 1n} cents give ${failure.chancePpm} ppm too`;
   }
@@ -1410,13 +1394,13 @@ function upgradeWinSlot(
  * are checked first, by {@link winAmountWrong}.
  */
 function winChancePpm(edition: UpgradeEditionOdds, rule: UpgradeRule, stakedSlot: number, offer: UpgradeOffer, boostCents: bigint): number {
-  if (rule.boostCeilingCents === undefined || boostCents === 0n) return offer.chancePpm;
+  if (!rule.boosts || boostCents === 0n) return offer.chancePpm;
   return boostChancePpm(boostStepOf(edition, rule, stepRate(edition, rule), stakedSlot, offer.targetSlotIndex), boostCents);
 }
 
 /**
  * The amount an upgraded win's open record carries, against its version (plan v1.1 L9), or undefined when it
- * holds. Present on a version with no amount fails; on a version with one, the engine's limits are the
+ * holds. Present on a version with no amount fails; on a version with one, the rules on it are the
  * step's own ({@link boostStepLimits}), so the open page and the step page cannot disagree on a limit. Needs
  * no seed, so it fails before the reveal too. Undefined as well when the step itself has no fair chance (the
  * version, the rate or the target): that cause is reported by the chance check, as on every version.
@@ -1430,7 +1414,7 @@ function winAmountWrong(input: VerificationInput, rule: UpgradeRule | undefined)
   if (recorded === undefined || rule === undefined) return undefined;
   const amount = BigInt(recorded);
   const expected = `amount recorded ${amount} cents`;
-  if (rule.boostCeilingCents === undefined) {
+  if (!rule.boosts) {
     return { ok: false, expected, computed: `amount refused, version ${rule.engineVersion} of the upgrade rules has no amount` };
   }
   const stakedSlot = input.expected.stakedSlotIndex as number;
@@ -2307,7 +2291,7 @@ export interface UpgradeStepReport {
  * value up; version 2: any higher value at 1 % or more; versions 3 and 4: any higher value at 0.1 % or more,
  * read on the chance with no amount) and the chance its version's (the fair floor on versions 1 and 2, the
  * box's rate rounded up on version 3, and on version 4 the same with the amount the step records), that the
- * amount is within the engine's limits (`boostAmount`; versions 1 to 3 record none), that the step number is
+ * amount keeps to the rules on it (`boostAmount`; versions 1 to 3 record none), that the step number is
  * within its version's limit, that the seed reproduces the drawn value, and that this value reads as the
  * recorded outcome over the step's own table. A lost step verifies exactly like a won one.
  */
@@ -2384,7 +2368,7 @@ async function verifyStepChecked(input: UpgradeStepInput, options: UpgradeStepOp
   // The amount recorded with the step. A version with no amount needs only its rule to check it: the amount
   // must be absent. On a version with one, the limits need the two values, so they wait for the target.
   const recordedAmount = expected.boostCents === undefined ? undefined : BigInt(expected.boostCents);
-  const boosts = rule?.boostCeilingCents !== undefined;
+  const boosts = rule?.boosts === true;
   const amountWaits = (why: string) => {
     if (boosts || rule === undefined) skip('boostAmount', why);
   };
@@ -2437,7 +2421,7 @@ async function verifyStepChecked(input: UpgradeStepInput, options: UpgradeStepOp
     checks.upgradeTarget = check(String(expected.targetSlotIndex), String(offer.value.targetSlotIndex));
     if (boosts) {
       // The target was found at the chance with no amount, so the version's minimum holds already. The amount
-      // is checked against the engine's limits (boostStepLimits), and the chance is the one with the amount.
+      // is checked against the rules on it (boostStepLimits), and the chance is the one with the amount.
       const amount = recordedAmount ?? 0n;
       const step = boostStepOf(input.edition, rule as UpgradeRule, trace.stepRateBps as number, expected.stakedSlotIndex, offer.value.targetSlotIndex);
       const limits = boostStepLimits(step, amount);

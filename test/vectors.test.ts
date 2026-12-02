@@ -1686,8 +1686,9 @@ interface BoostCaseVector {
   targetSlotIndex: number;
   stakedBuyBackValueCents: number;
   targetBuyBackValueCents: number;
-  casinoMaxCents: number;
-  casinoMaxChancePpm: number;
+  /** The casino's own limits, each `null` for none; never absent (KAN-1569 plan v1.1 point 4). */
+  casinoMaxCents: number | null;
+  casinoMaxChancePpm: number | null;
   /** The chance with no amount. Compared, never read. */
   plainChancePpm: number;
   boostMaxCents: number;
@@ -1712,6 +1713,20 @@ const BOOST_SECTIONS: readonly [string, { constants: typeof BOOST_CHANCE.constan
   ['upgradeBoostLimits', BOOST_LIMITS],
 ];
 
+/**
+ * A case's casino limits as the library takes them. Each member is written, `null` for "no limit of the
+ * casino"; an absent member is a malformed vector, refused here rather than read as "no limit".
+ */
+function casinoLimitsOf(vector: BoostCaseVector, where: string): BoostLimits {
+  for (const member of ['casinoMaxCents', 'casinoMaxChancePpm'] as const) {
+    if (!(member in vector) || vector[member] === undefined) throw new Error(`${where}: the case writes no ${member}; "no limit" is written null`);
+  }
+  return {
+    maxCents: vector.casinoMaxCents === null ? null : BigInt(vector.casinoMaxCents),
+    maxChancePpm: vector.casinoMaxChancePpm,
+  };
+}
+
 /** The step of a case or a step vector, from the family's box: the two values are the slots', never the vector's. */
 function boostStepFor(family: BoostFamily, vector: { heldSlotIndex: number; targetSlotIndex: number; stakedBuyBackValueCents: number; targetBuyBackValueCents: number }, rate: number): BoostStep {
   const edition = rateEdition(family, 4);
@@ -1732,7 +1747,7 @@ function boostStepFor(family: BoostFamily, vector: { heldSlotIndex: number; targ
 function checkBoostCase(family: BoostFamily, vector: BoostCaseVector, rate: number): void {
   const where = `${family.id}/${vector.id}`;
   const step = boostStepFor(family, vector, rate);
-  const limits: BoostLimits = { maxCents: BigInt(vector.casinoMaxCents), maxChancePpm: vector.casinoMaxChancePpm };
+  const limits = casinoLimitsOf(vector, where);
   assert.equal(boostChancePpm(step, 0n), vector.plainChancePpm, `${where}: the chance with no amount`);
   assert.equal(boostMaxCents(step, limits), BigInt(vector.boostMaxCents), `${where}: the highest amount`);
   for (const amount of vector.amounts) {
@@ -1786,23 +1801,54 @@ describe('the version 4 sections of the fixture (KAN-1569)', () => {
       assert.equal(c.offerMinChancePpm, rule?.offerMinChancePpm, name);
       assert.equal(c.stepRtpCapBps, rule?.stepRtpCapBps, name);
       assert.equal(c.stepRtpFloorBps, rule?.stepRtpFloorBps, name);
-      assert.equal(c.boostCeilingCents, rule?.boostCeilingCents, name);
-      assert.equal(c.boostMaxChancePpm, rule?.boostMaxChancePpm, name);
     }
     assert.equal(rule?.roundsUp, true);
     assert.equal(rule?.jumps, true);
+    assert.equal(rule?.boosts, true);
+    // Version 4 has no fixed limit (ADR-KAN-1154 amendment 10): the rule carries none for a check to read.
+    for (const field of ['boostCeilingCents', 'boostMaxChancePpm']) assert.ok(!(field in (rule as object)), `the rule has no ${field}`);
+  });
+
+  it('is the copy from after the platform dropped the two fixed limits', () => {
+    // The fixture is the platform's file for version 4 with no fixed limit, so its constants name neither a cash
+    // ceiling nor a chance cap, as the rule above names none. A copy that still carried them is an older file.
+    // Refs: KAN-1569 PR-V
+    for (const [name, body] of BOOST_SECTIONS) {
+      const c = body.constants as Record<string, unknown>;
+      for (const field of ['boostCeilingCents', 'boostMaxChancePpm']) assert.ok(!(field in c), `${name} has no ${field}`);
+    }
+  });
+
+  it('refuses a case with a casino limit left out, and reads a null one as no limit of that kind', () => {
+    const family = BOOST_LIMITS.families[0] as BoostFamily;
+    const vector = family.cases[0];
+    const { casinoMaxChancePpm: _dropped, ...noChance } = vector;
+    assert.throws(() => casinoLimitsOf(noChance as BoostCaseVector, 'doctored'), /writes no casinoMaxChancePpm/);
+    const { casinoMaxCents: _droppedToo, ...noCash } = vector;
+    assert.throws(() => casinoLimitsOf(noCash as BoostCaseVector, 'doctored'), /writes no casinoMaxCents/);
+    assert.deepEqual(casinoLimitsOf({ ...vector, casinoMaxCents: null, casinoMaxChancePpm: null }, 'nulls'), { maxCents: null, maxChancePpm: null });
   });
 
   it('carries a commitment that is the digest of its own server seed', async () => {
     assert.equal(await commitment(bytesFromHex(BOOST_CHANCE.serverSeedHex)), BOOST_CHANCE.commitmentHex);
   });
 
-  it('has the families platform P1 named', () => {
+  it('has the families the platform named', () => {
     assert.deepEqual(
       BOOST_SECTIONS.map(([name, body]) => [name, body.families.map((family) => family.id)]),
       [
         ['upgradeBoostChance', ['boost-box-c-9400', 'boost-box-a-9300', 'boost-9990']],
-        ['upgradeBoostLimits', ['boost-limits-box-a-9300', 'boost-limits-box-c-9400', 'boost-limits-minimum-edge-9300', 'boost-limits-exact-9300']],
+        [
+          'upgradeBoostLimits',
+          [
+            'boost-limits-box-a-9300',
+            'boost-limits-box-c-9400',
+            'boost-limits-minimum-edge-9300',
+            'boost-limits-exact-9300',
+            'boost-limits-none-box-a-9300',
+            'boost-limits-none-9990',
+          ],
+        ],
       ],
     );
   });
@@ -1907,8 +1953,8 @@ describe('every version 4 step, from its inputs and through verifyUpgradeStep', 
 
 describe('the step check accepts exactly the amounts the engine accepts (SHOULD 2 of 37016)', () => {
   // Every amount of every case, and one cent either side, recorded as a step with its honest chance: the
-  // step page verifies it exactly when the engine's own decision (its limits, no casino's) accepts it. The
-  // 0.1 % minimum is in the target lookup, so this runs through verifyUpgradeStep and not the limits alone.
+  // step page verifies it exactly when the engine's own decision (no casino's limits) accepts it. The 0.1 %
+  // minimum is in the target lookup, so this runs through verifyUpgradeStep and not the limits alone.
   const seed = bytesFromHex(BOOST_CHANCE.serverSeedHex);
   for (const [name, body] of BOOST_SECTIONS) {
     for (const family of body.families) {
@@ -1970,24 +2016,20 @@ describe('the step check accepts exactly the amounts the engine accepts (SHOULD 
 /** The words of each limit, as the step check writes its `boostAmount` computed text. */
 const LIMIT_WORDS = {
   reachesTarget: /^the value staked plus \d+ cents reaches the target's value$/,
-  ceiling: /^\d+ cents is above the ceiling of 100000 cents$/,
-  cap: /^\d+ cents gives a chance of \d+ ppm, above the cap of 500000 ppm$/,
   lastCent: /^the last cent of \d+ cents raises nothing: \d+ cents give \d+ ppm too$/,
 } as const;
 
 /**
- * The limit the step check must name for an amount the engine refuses, in the order of plan v1.1 §2.2, with the
- * engine's two limits written out (100 000 cents, 500 000 ppm) rather than read from the library. A last cent
- * that raised nothing is `boost_cent_lost`. Above the engine's highest amount (`boost_too_high`) it is the first
- * of: the target's value reached, the ceiling, the cap; else the amount is within both limits, and the engine's
- * highest amount buys the same chance for less, so its last cent raised nothing either.
+ * The rule the step check must name for an amount the engine refuses, in the order of plan v1.1 §2.2. Version 4
+ * has no fixed money or chance limit (ADR-KAN-1154 amendment 10), so a refusal is one of two. A last cent that
+ * raised nothing is `boost_cent_lost`. Above the engine's highest amount (`boost_too_high`) it is the target's
+ * value reached; else the engine's highest amount buys the same chance for less, so its last cent raised
+ * nothing either.
  */
 function refusedBy(step: BoostStep, b: bigint, decision: Extract<BoostDecision, { decision: 'refused' }>): keyof typeof LIMIT_WORDS {
   if (decision.refusal === 'boost_cent_lost') return 'lastCent';
   if (step.stakedCents + b >= step.targetCents) return 'reachesTarget';
-  if (b > 100_000n) return 'ceiling';
-  if (boostChancePpm(step, b) > 500_000) return 'cap';
-  assert.equal(boostChancePpm(step, b), boostChancePpm(step, decision.boostMaxCents), `${b} cents: above the highest amount, within both limits`);
+  assert.equal(boostChancePpm(step, b), boostChancePpm(step, decision.boostMaxCents), `${b} cents: above the highest amount, under the target`);
   return 'lastCent';
 }
 

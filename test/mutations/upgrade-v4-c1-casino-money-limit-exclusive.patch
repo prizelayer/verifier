@@ -1,0 +1,17 @@
+KAN-1569 planted bug M-C1 (rebased: the engine ceiling is gone, the casino money limit keeps the rule): a casino money limit is taken as exclusive, so an amount of exactly the limit is refused.
+Killer: test/upgrade-v4.test.ts "reads each casino limit alone: 50.00 EUR and no chance limit, 30 % and no money limit (P9e)" (the bug: 49.99 EUR), and test/vectors.test.ts "every version 4 case, from its box" upgradeBoostLimits/boost-limits-box-a-9300, case casino-money-limit-40-to-2000.
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..77aba1a 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1139,7 +1139,7 @@ function requireLimits(limits: BoostLimits | undefined): void {
+ function highestComputable(step: BoostStep, limits: BoostLimits | undefined): bigint {
+   const belowTarget = step.targetCents - step.stakedCents - 1n;
+   const money = moneyCapOf(limits);
+-  return money !== null && money < belowTarget ? money : belowTarget;
++  return money !== null && money - 1n < belowTarget ? money - 1n : belowTarget;
+ }
+ 
+ /** The largest amount in 0..`highest` whose chance is at most `cap`, or null when 0 is already above it. */

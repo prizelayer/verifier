@@ -23,7 +23,6 @@ import {
   UPGRADE_JUMP_WORDS,
   malformedAmount,
   percentDown,
-  percentExact,
   UPGRADE_CHECK_LABELS,
   UPGRADE_V3_WORDS,
   UPGRADE_V4_WORDS,
@@ -194,7 +193,7 @@ describe("the version 4 sentences", () => {
       "The item you chose is not one this upgrade allows: it must be worth more than the item you gave up, at a chance of 0.10% or more with no amount. An amount recorded with the upgrade does not change this.",
     )
     expect(withAmount.ok.boostAmount).toBe(
-      "The amount recorded with this upgrade, 21.28, is within the limits of the upgrade rules. It is at most 1,000.00, and the chance with it is at most 50%. Its last cent raised the chance, so no smaller amount gives the same chance.",
+      "The amount recorded with this upgrade, 21.28, is within the limits of the upgrade rules. The value you gave up plus the amount is less than the value of the item you chose. Its last cent raised the chance, so no smaller amount gives the same chance.",
     )
     expect(noAmount.ok.boostAmount).toBe("No amount was recorded with this upgrade.")
     expect(upgradeCheckWords(3, 9400).ok.boostAmount).toBe("This version of the upgrade rules has no amount, and none was recorded with this upgrade.")
@@ -204,14 +203,9 @@ describe("the version 4 sentences", () => {
     expect(withAmount.labels.boostAmount).toBe("The amount recorded")
   })
 
-  it("failure lines: sentences 7, 8, 9, 10 and 20, on the step page and (O3) on the open page", () => {
+  it("failure lines: sentences 9, 10 and 20, on the step page and (O3) on the open page", () => {
+    // Sentences 7 and 8, the fixed money and chance limits, went with ADR-KAN-1154 amendment 10 (KAN-1569).
     const fail = UPGRADE_V4_WORDS.amountFail
-    expect(fail({ limit: "ceiling", cents: 100001 }, "upgrade")).toBe(
-      "The amount recorded with this upgrade, 1,000.01, is more than 1,000.00, the most the upgrade rules allow.",
-    )
-    expect(fail({ limit: "cap", cents: 6753, chancePpm: 500015 }, "upgrade")).toBe(
-      "With the amount recorded with this upgrade, 67.53, the chance would be 50.0015%. That is more than 50%, the most the upgrade rules allow.",
-    )
     expect(fail({ limit: "lastCent", cents: 10 }, "upgrade")).toBe(
       "The last cent of the amount recorded with this upgrade, 0.10, did not raise the chance: 0.09 gives the same chance. The upgrade rules do not allow this.",
     )
@@ -221,8 +215,8 @@ describe("the version 4 sentences", () => {
     expect(fail({ limit: "reachesTarget", cents: 16000 }, "upgrade")).toBe(
       "The value you gave up plus the amount recorded with this upgrade, 160.00, is worth as much as the item you chose, or more. The upgrade rules do not allow this, so there is no chance to compute.",
     )
-    expect(fail({ limit: "ceiling", cents: 100001 }, "win")).toBe(
-      "The amount recorded with this win, 1,000.01, is more than 1,000.00, the most the upgrade rules allow.",
+    expect(fail({ limit: "lastCent", cents: 10 }, "win")).toBe(
+      "The last cent of the amount recorded with this win, 0.10, did not raise the chance: 0.09 gives the same chance. The upgrade rules do not allow this.",
     )
     expect(fail({ limit: "version", cents: 2128, version: "3" }, "win")).toBe("This win records an amount, 21.28, but version 3 of the upgrade rules has no amount.")
   })
@@ -247,11 +241,11 @@ describe("the version 4 sentences", () => {
     expect(withAmount.title).toBe("The chance of your upgrade comes from this box's upgrade rate and the amount recorded with it.")
     expect(noAmount.title).toBe("The chance of your upgrade comes from this box's upgrade rate.")
     const rule =
-      "The upgrade rules allow an amount from 0.01 to 1,000.00 EUR to be recorded with an upgrade. With an amount, the chance is the upgrade rate times the sum of the value you give up and the amount, divided by the value you could win. It is rounded up to a millionth. The chance with an amount is at most 50%. The last cent of the amount must raise the chance. On a box whose upgrade rate is 94.00 %, giving up 40.00 with an amount of 21.28 for a chance at 200.00 is a 28.80% chance."
+      "The upgrade rules allow an amount from 0.01 EUR to be recorded with an upgrade, as long as the value you give up plus the amount is less than the value you could win. With an amount, the chance is the upgrade rate times the sum of the value you give up and the amount, divided by the value you could win. It is rounded up to a millionth. So the chance is never more than the upgrade rate. The last cent of the amount must raise the chance. On a box whose upgrade rate is 94.00 %, giving up 40.00 with an amount of 21.28 for a chance at 200.00 is a 28.80% chance."
     const checksParagraph =
       "Your browser checks that the box is an upgrade box, that its chances match their fingerprint, and that the item offered is a more valuable one in the same box. It checks that the chance is the box's upgrade rate times the sum of the value staked and the amount recorded, divided by the value of the item offered. The chance is rounded up to a millionth. It checks that the amount is within the limits of the upgrade rules. Your browser works out the upgrade rate itself, from the box's chances and its price: it is the box's return, rounded down to 0.01 %, and at most 99.90 %. There is no upgrade below a 0.10% chance with no amount. There is no limit on upgrades in a row: a chain ends at the most valuable prize of the box."
     const casinoLimits =
-      "A casino may set lower limits on the amount than the upgrade rules do. Those limits are not in the upgrade's record, so this page checks only the limits of the upgrade rules."
+      "A casino may set its own limits on the amount and on the chance with it. Those limits are not in the upgrade's record, so this page checks only the limits of the upgrade rules."
     const v3 = upgradeStep2(3, 9400)
     // Version 3's first paragraph, kept word for word, and its second only with no amount: it states the chance
     // with no amount as the chance (page review S1). Then the rule, version 4's checks and the casino's limits.
@@ -306,7 +300,7 @@ describe("the version 4 sentences", () => {
       ...Object.values(upgradeCheckWords(4, 9400, undefined).ok),
       ...upgradeStep2(4, 9400, 2128).text,
       upgradeStep2(4, 9400, 2128).title,
-      UPGRADE_V4_WORDS.amountFail({ limit: "cap", cents: 6753, chancePpm: 500015 }, "win"),
+      UPGRADE_V4_WORDS.amountFail({ limit: "lastCent", cents: 10 }, "win"),
       UPGRADE_V4_WORDS.amountFail({ limit: "reachesTarget", cents: 1 }, "win"),
       UPGRADE_V4_WORDS.malformed("upgrade"),
       UPGRADE_V4_WORDS.winStep4Source,
@@ -328,24 +322,40 @@ describe("the version 4 sentences", () => {
     expect(amountText(1)).toBe("0.01")
     expect(amountText(100000)).toBe("1,000.00")
     expect(amountText(100001)).toBe("1,000.01")
-    expect(percentExact(500015)).toBe("50.0015%")
-    expect(percentExact(500001)).toBe("50.0001%")
-    expect(percentExact(9301)).toBe("0.9301%")
+    expect(amountText(9899990)).toBe("98,999.90")
+  })
+
+  it("names no fixed limit in any version 4 sentence: no 1,000.00 and no 50% (ADR-KAN-1154 amendment 10)", () => {
+    // Kills upgrade-v4-v6-old-limit-sentence-back.patch. The example of the rule (21.28 on 40.00 for 200.00) and
+    // the 99.90 % rate stay; a fixed money or chance limit of the upgrade rules may not come back in any line.
+    const all = [
+      ...Object.values(upgradeCheckWords(4, 9400, 2128).ok),
+      ...Object.values(upgradeCheckWords(4, 9400, 2128).fail),
+      ...Object.values(upgradeCheckWords(4, 9400, undefined).ok),
+      ...upgradeStep2(4, 9400, 2128).text,
+      ...upgradeStep2(4, 9400, undefined).text,
+      UPGRADE_V4_WORDS.amountFail({ limit: "lastCent", cents: 10 }, "upgrade"),
+      UPGRADE_V4_WORDS.amountFail({ limit: "reachesTarget", cents: 16000 }, "win"),
+      UPGRADE_V4_WORDS.amountFail({ limit: "version", cents: 2128, version: "3" }, "upgrade"),
+      UPGRADE_V4_WORDS.casinoLimits,
+      UPGRADE_V4_WORDS.rule,
+      UPGRADE_V4_WORDS.checksParagraph,
+    ]
+    for (const sentence of all) {
+      expect(sentence).not.toMatch(/1,000\.00|1 000|100,000|50 ?%|500,000|at most 50|the most the upgrade rules allow/)
+    }
   })
 
   it("reads each of the library's refusals, and nothing else", () => {
     const fail = (expected: string, computed: string) => amountRefusal({ ok: false, expected, computed })
-    expect(fail("100001 cents within the limits of version 4", "100001 cents is above the ceiling of 100000 cents")).toEqual({ limit: "ceiling", cents: 100001 })
-    expect(fail("6753 cents within the limits of version 4", "6753 cents gives a chance of 500015 ppm, above the cap of 500000 ppm")).toEqual({
-      limit: "cap",
-      cents: 6753,
-      chancePpm: 500015,
-    })
+    // The library no longer writes the words of a fixed ceiling or cap (ADR-KAN-1154 amendment 10), so they read as nothing.
+    expect(fail("100001 cents within the limits of version 4", "100001 cents is above the ceiling of 100000 cents")).toBeNull()
+    expect(fail("6753 cents within the limits of version 4", "6753 cents gives a chance of 500015 ppm, above the cap of 500000 ppm")).toBeNull()
     expect(fail("10 cents within the limits of version 4", "the last cent of 10 cents raises nothing: 9 cents give 9301 ppm too")).toEqual({ limit: "lastCent", cents: 10 })
     expect(fail("16000 cents within the limits of version 4", "the value staked plus 16000 cents reaches the target's value")).toEqual({ limit: "reachesTarget", cents: 16000 })
     expect(fail("no amount: version 3 of the upgrade rules has none", "2128 cents")).toEqual({ limit: "version", cents: 2128, version: "3" })
     expect(fail("amount recorded 2128 cents", "amount refused, version 3 of the upgrade rules has no amount")).toEqual({ limit: "version", cents: 2128, version: "3" })
-    expect(fail("amount recorded 100001 cents", "amount refused, 100001 cents is above the ceiling of 100000 cents")).toEqual({ limit: "ceiling", cents: 100001 })
+    expect(fail("amount recorded 10 cents", "amount refused, the last cent of 10 cents raises nothing: 9 cents give 9301 ppm too")).toEqual({ limit: "lastCent", cents: 10 })
     expect(fail("chance shown 28.80%", "fair chance 18.80%")).toBeNull()
     expect(fail("1", "none: the step from slot 0 has a chance of 188000 ppm, not 288016")).toBeNull()
     expect(amountRefusal({ ok: true, expected: "no amount", computed: "no amount" })).toBeNull()
@@ -389,19 +399,20 @@ describe("a version 4 step on its page", () => {
     expect(card(2)).toContain(UPGRADE_V4_WORDS.step2Source.replaceAll("`", ""))
   })
 
+  // The steps the old fixed ceiling and the old 50 % cap failed now pass (ADR-KAN-1154 amendment 10).
+  const allowed: [string, EditionAnswer, ReturnType<typeof v4Step>, number][] = [
+    ["more than the old 1,000.00 (40.00 to 2,000.00, 1,000.01 at 483,605)", BOX_A, v4Step(0, 3, 483605, { boostCents: "100001" }), 100001],
+    ["above the old 50% (40.00 to 200.00, 67.53 at 500,015)", BOX_A, v4Step(0, 1, 500015, { boostCents: "6753" }), 6753],
+    ["one cent under the prize (40.00 to 200.00, 159.99 at 929,954)", BOX_A, v4Step(0, 1, 929954, { boostCents: "15999" }), 15999],
+  ]
+  for (const [what, edition, step, cents] of allowed) {
+    it(`verifies an amount ${what}`, async () => {
+      await openStep(edition, step, "PASS")
+      expect(checkText("boostAmount")).toBe(`The amount recorded: matches. ${upgradeCheckWords(4, 9300, cents).ok.boostAmount}`)
+    })
+  }
+
   const refused: [string, EditionAnswer, ReturnType<typeof v4Step>, string][] = [
-    [
-      "above the ceiling (40.00 to 2,000.00, 1,000.01 at 483,605)",
-      BOX_A,
-      v4Step(0, 3, 483605, { boostCents: "100001" }),
-      "The amount recorded with this upgrade, 1,000.01, is more than 1,000.00, the most the upgrade rules allow.",
-    ],
-    [
-      "above the cap (40.00 to 200.00, 67.53 at 500,015)",
-      BOX_A,
-      v4Step(0, 1, 500015, { boostCents: "6753" }),
-      "With the amount recorded with this upgrade, 67.53, the chance would be 50.0015%. That is more than 50%, the most the upgrade rules allow.",
-    ],
     [
       "whose last cent raised nothing (1,000.00 to 100,000.00, 0.10 at 9,301)",
       BOX_A,
@@ -496,9 +507,9 @@ describe("an upgraded win of version 4 on the open page", () => {
   })
 
   for (const revealed of [true, false]) {
-    it(`fails a win whose amount is above the ceiling, as the step page would (O3, seed ${revealed ? "revealed" : "locked"})`, async () => {
-      await openWin(BOX_A, v4Win(0, 3, 483605, { stepBoostCents: "100001" }), "FAIL", revealed)
-      const sentence = "The amount recorded with this win, 1,000.01, is more than 1,000.00, the most the upgrade rules allow."
+    it(`fails a win whose amount's last cent raised nothing, as the step page would (O3, seed ${revealed ? "revealed" : "locked"})`, async () => {
+      await openWin(BOX_A, v4Win(2, 4, 9301, { stepBoostCents: "10" }), "FAIL", revealed)
+      const sentence = "The last cent of the amount recorded with this win, 0.10, did not raise the chance: 0.09 gives the same chance. The upgrade rules do not allow this."
       expect(verdictLine()).toBe(`Step 4 does not match: ${sentence}`)
       expect(checkText("drawnSlotIndex")).toBe(`The slot: does not match. ${sentence}`)
       expect(card(4)).toContain("Amount recorded with this win")

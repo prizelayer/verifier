@@ -1,12 +1,12 @@
-KAN-1569 planted bug M-C4: the search for the highest amount compares the cap with a rounded-down chance.
-Killer: test/upgrade-v4.test.ts "refuses 14.07 EUR on 40.00 to 100.57 EUR at 93 %: 500 001 ppm is over the cap, 14.06 EUR is the highest (M-C4)".
-Refs: KAN-1569 plan v1.1 section 4
+KAN-1569 planted bug M-C4 (rebased: the engine cap is gone, a casino chance limit keeps the search): the search for the highest amount under a chance limit compares it with a rounded-down chance.
+Killer: test/upgrade-v4.test.ts "refuses 14.07 EUR there under a casino chance limit of 50 % alone: 14.06 EUR is the highest (M-C4)".
+Refs: KAN-1569 plan v1.1 section 4, plan-limits v1 PR-V
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 53eb962..ed06734 100644
+index 34fe365..37416b8 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -1158,7 +1158,7 @@ function mostWithin(step: BoostStep, cap: number, highest: bigint): bigint | nul
+@@ -1149,7 +1149,7 @@ function mostWithin(step: BoostStep, cap: number, highest: bigint): bigint | nul
    let high = highest;
    while (low < high) {
      const middle = low + (high - low + 1n) / 2n;

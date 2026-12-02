@@ -1,0 +1,17 @@
+KAN-1569 planted bug P9c: the amount check of an upgraded win still reads the removed ceiling field, so version 4 "has no amount".
+Killer: test/upgrade-v4.test.ts "verifies Ana's win with 21.28 EUR recorded, and is pending with the seed locked (M-O1)".
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..12c6950 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1414,7 +1414,7 @@ function winAmountWrong(input: VerificationInput, rule: UpgradeRule | undefined)
+   if (recorded === undefined || rule === undefined) return undefined;
+   const amount = BigInt(recorded);
+   const expected = `amount recorded ${amount} cents`;
+-  if (!rule.boosts) {
++  if ((rule as { boostCeilingCents?: number }).boostCeilingCents === undefined) {
+     return { ok: false, expected, computed: `amount refused, version ${rule.engineVersion} of the upgrade rules has no amount` };
+   }
+   const stakedSlot = input.expected.stakedSlotIndex as number;

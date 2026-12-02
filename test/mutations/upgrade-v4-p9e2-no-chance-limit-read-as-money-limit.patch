@@ -1,0 +1,17 @@
+KAN-1569 planted bug P9e-2: a casino with no chance limit is read as a chance limit of its money limit's value.
+Killer: test/upgrade-v4.test.ts "reads each casino limit alone: 50.00 EUR and no chance limit, 30 % and no money limit (P9e)".
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..45fac43 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1122,7 +1122,7 @@ function moneyCapOf(limits: BoostLimits | undefined): bigint | null {
+ 
+ /** The casino's chance limit, or null when it has none. */
+ function chanceCapOf(limits: BoostLimits | undefined): number | null {
+-  return limits === undefined ? null : limits.maxChancePpm;
++  return limits === undefined ? null : (limits.maxChancePpm ?? (limits.maxCents === null ? null : Number(limits.maxCents)));
+ }
+ 
+ function requireLimits(limits: BoostLimits | undefined): void {

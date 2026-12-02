@@ -1,0 +1,17 @@
+KAN-1569 planted bug V3: the check of a recorded amount lets the value staked plus the amount equal the target value (> instead of >=).
+Killer: test/upgrade-v4.test.ts "fails 160.00 EUR on 40 to 200 EUR by name: the amount reaches the target, and the record is well formed (M-S5)" (the bug: the record is invalid, its chance cannot be computed).
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..796c084 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1266,7 +1266,7 @@ export function boostStepLimits(step: BoostStep, boostCents: bigint): BoostLimit
+   if (typeof boostCents !== 'bigint' || boostCents < 0n) {
+     throw new Error(`a recorded amount is a whole number of cents, 0 or more, was ${String(boostCents)}`);
+   }
+-  if (step.stakedCents + boostCents >= step.targetCents) return { ok: false, limit: 'reachesTarget' };
++  if (step.stakedCents + boostCents > step.targetCents) return { ok: false, limit: 'reachesTarget' };
+   const chancePpm = boostChancePpm(step, boostCents);
+   if (boostCents === 0n) return { ok: true, chancePpm };
+   if (chancePpm <= boostChancePpm(step, boostCents - 1n)) return { ok: false, limit: 'lastCent', chancePpm };

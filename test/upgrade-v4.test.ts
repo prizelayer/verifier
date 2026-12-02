@@ -3,9 +3,11 @@
  * page (rng-fairness §4b; ADR-KAN-1154 amendment 9; KAN-1569 plan v1.1 T1 and T4).
  *
  * The boxes are the fixture's own families, read from the committed fixture so no slot is copied by hand,
- * plus one box built here (the cap's edge, SHOULD 2 of the cto's go 37016). Every number below was worked
- * out by hand in the plan (§4) or is a vector of the fixture; each one separates the correct code from a
- * planted bug, named on its test.
+ * plus one box built here (the old 50 % cap's edge, SHOULD 2 of the cto's go 37016). Every number below was
+ * worked out by hand in the plan (§4 of v1.1, §1 of the limits plan) or is a vector of the fixture; each one
+ * separates the correct code from a planted bug, named on its test. Version 4 has no fixed money limit and no
+ * fixed chance limit since ADR-KAN-1154 amendment 10 (KAN-1569, Leo 38600): the tests that once failed an
+ * amount on them now verify it.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -31,6 +33,7 @@ import {
   upgradeStepRateBps,
   verify,
   verifyUpgradeStep,
+  type BoostLimits,
   type BoostStep,
   type Edition,
   type UpgradeStepInput,
@@ -78,8 +81,9 @@ const EXACT = familyBox('upgradeBoostLimits', 'boost-limits-exact-9300');
 /** Version 3's box rate-9300: 5.00 EUR to 4,654.65 EUR is exactly the minimum, to 4,654.66 EUR one ppm under. */
 const MIN_EDGE = familyBox('upgradeBoostLimits', 'boost-limits-minimum-edge-9300');
 /**
- * The cap's edge, built here: R 9 300, 40.00 EUR to 100.57 EUR. S = 500 000 × (4 000 + 10 057) and the price
- * 75.57 EUR give boxBps = ⌊70 285 000 / 7 557⌋ = 9 300.
+ * The old 50 % cap's edge, built here: R 9 300, 40.00 EUR to 100.57 EUR. S = 500 000 × (4 000 + 10 057) and
+ * the price 75.57 EUR give boxBps = ⌊70 285 000 / 7 557⌋ = 9 300. 14.06 EUR gives 499 909 ppm, 14.07 EUR
+ * 500 001 ppm.
  */
 const CAP_EDGE = box(
   7557n,
@@ -153,7 +157,11 @@ describe('the chance with an amount (KAN-1569)', () => {
     const step = boostStep(9400, 4000n, 20_000n);
     assert.equal(boostChancePpm(step, 0n), 188_000);
     assert.equal(boostChancePpm(step, 2128n), 288_016);
-    assert.equal(boostMaxCents(step), 6638n);
+    // No fixed limit: one cent under the prize, 159.99 EUR at 939 953. Under a casino chance limit of 50 %, the
+    // old engine cap, the most is 66.38 EUR at 499 986, as before amendment 10.
+    assert.equal(boostMaxCents(step), 15_999n);
+    assert.equal(boostChancePpm(step, 15_999n), 939_953);
+    assert.equal(boostMaxCents(step, { maxCents: null, maxChancePpm: 500_000 }), 6638n);
     assert.deepEqual(boostKeyFor(step, 10), { points: 10, boostCents: 2128n, chancePpm: 288_016 });
   });
 
@@ -164,12 +172,21 @@ describe('the chance with an amount (KAN-1569)', () => {
     assert.equal(Math.ceil((9300 * 1e6 * 1_986_519_000) / (1e4 * 1_234_110_000_000)), 1498);
   });
 
-  it('refuses 14.07 EUR on 40.00 to 100.57 EUR at 93 %: 500 001 ppm is over the cap, 14.06 EUR is the highest (M-C4)', () => {
+  it('accepts 14.07 EUR on 40.00 to 100.57 EUR at 93 %: 500 001 ppm, no fixed cap; the most is 60.56 EUR at 929 908 (V2a)', () => {
     const step = boostStep(9300, 4000n, 10_057n);
     assert.equal(boostChancePpm(step, 1407n), 500_001);
     assert.equal(boostChancePpm(step, 1406n), 499_909);
-    assert.deepEqual(boostDecision(step, 1407n), { decision: 'refused', refusal: 'boost_too_high', boostMaxCents: 1406n });
-    assert.equal(boostMaxCents(step), 1406n);
+    assert.deepEqual(boostDecision(step, 1407n), { decision: 'accepted', boostCents: 1407n, chancePpm: 500_001 });
+    assert.equal(boostMaxCents(step), 6056n);
+    assert.equal(boostChancePpm(step, 6056n), 929_908);
+  });
+
+  it('refuses 14.07 EUR there under a casino chance limit of 50 % alone: 14.06 EUR is the highest (M-C4)', () => {
+    // The search under a chance limit compares the rounded-up chance: a rounded-down one would let 14.07 EUR pass.
+    const step = boostStep(9300, 4000n, 10_057n);
+    const limits = { maxCents: null, maxChancePpm: 500_000 };
+    assert.deepEqual(boostDecision(step, 1407n, limits), { decision: 'refused', refusal: 'boost_too_high', boostMaxCents: 1406n });
+    assert.equal(boostMaxCents(step, limits), 1406n);
   });
 
   it('names an amount that reaches the target value, and has no chance for it', () => {
@@ -182,6 +199,71 @@ describe('the chance with an amount (KAN-1569)', () => {
     for (const engineVersion of [1, 2, 3]) {
       assert.throws(() => boostChancePpm({ ...boostStep(9300, 4000n, 20_000n), engineVersion }, 1n), /has no amount to add/);
     }
+  });
+});
+
+describe('no fixed limit on the amount (KAN-1569, ADR-KAN-1154 amendment 10)', () => {
+  // Ana: R 9 300, 40.00 EUR staked for 200.00 EUR; 18.60 % with no amount (the limits plan, §1).
+  const ana = boostStep(9300, 4000n, 20_000n);
+
+  it('takes Ana up to 159.99 EUR, one cent under the prize, at 929 954 ppm; 160.00 EUR is too high (V1a, V2a, V3)', () => {
+    assert.equal(boostChancePpm(ana, 0n), 186_000);
+    assert.equal(boostMaxCents(ana), 15_999n);
+    assert.deepEqual(boostDecision(ana, 15_999n), { decision: 'accepted', boostCents: 15_999n, chancePpm: 929_954 });
+    assert.deepEqual(boostDecision(ana, 16_000n), { decision: 'refused', refusal: 'boost_too_high', boostMaxCents: 15_999n });
+    // 67.53 EUR was refused at 500 015 ppm by the old 50 % cap.
+    assert.deepEqual(boostDecision(ana, 6753n), { decision: 'accepted', boostCents: 6753n, chancePpm: 500_015 });
+  });
+
+  it('accepts 1,000.01 EUR on 40.00 to 2,000.00 EUR at 483 605 ppm; the most is 1,959.99 EUR at 929 996 (V1a)', () => {
+    const step = boostStep(9300, 4000n, 200_000n);
+    assert.deepEqual(boostDecision(step, 100_001n), { decision: 'accepted', boostCents: 100_001n, chancePpm: 483_605 });
+    assert.equal(boostMaxCents(step), 195_999n);
+    assert.equal(boostChancePpm(step, 195_999n), 929_996);
+  });
+
+  it('serves Ana +74 at 159.14 EUR (926 001 ppm) and hides +75 and +99, which no amount under the prize reaches', () => {
+    assert.deepEqual(boostKeyFor(ana, 74), { points: 74, boostCents: 15_914n, chancePpm: 926_001 });
+    assert.equal(boostKeyFor(ana, 75), null);
+    assert.equal(boostKeyFor(ana, 99), null);
+  });
+
+  it('serves +99 on a box at 99.90 %: 10.00 for 5,000.00 EUR, 4,954.95 EUR at 991 998; the most is 4,989.99 EUR at 998 999', () => {
+    const step = boostStep(9990, 1000n, 500_000n);
+    assert.equal(boostChancePpm(step, 0n), 1998);
+    assert.deepEqual(boostKeyFor(step, 99), { points: 99, boostCents: 495_495n, chancePpm: 991_998 });
+    assert.equal(boostMaxCents(step), 498_999n);
+    assert.equal(boostChancePpm(step, 498_999n), 998_999);
+  });
+
+  it('keeps the lost-cent rule at the top: 1,000.00 to 100,000.00 EUR, 98,999.90 EUR is the most at 930 000 (V5a)', () => {
+    // ADR 9.3 point 5: 98,999.90 to 98,999.99 EUR all give 930 000 ppm, so only the least of them is accepted.
+    // Above the most, the answer is boost_too_high before any last cent is read (the order of the vector
+    // ninety-nine-ninety); a recorded 98,999.91 EUR fails on its last cent on the step page (V5b).
+    const step = boostStep(9300, 100_000n, 10_000_000n);
+    assert.equal(boostChancePpm(step, 9_899_989n), 929_999);
+    assert.equal(boostChancePpm(step, 9_899_999n), 930_000);
+    assert.equal(boostMaxCents(step), 9_899_990n);
+    assert.deepEqual(boostDecision(step, 9_899_990n), { decision: 'accepted', boostCents: 9_899_990n, chancePpm: 930_000 });
+    assert.deepEqual(boostDecision(step, 9_899_991n), { decision: 'refused', refusal: 'boost_too_high', boostMaxCents: 9_899_990n });
+    assert.deepEqual(boostStepLimits(step, 9_899_991n), { ok: false, limit: 'lastCent', chancePpm: 930_000 });
+    assert.deepEqual(boostDecision(step, 9_899_999n), { decision: 'refused', refusal: 'boost_too_high', boostMaxCents: 9_899_990n });
+  });
+
+  it('reads each casino limit alone: 50.00 EUR and no chance limit, 30 % and no money limit (P9e)', () => {
+    // A null is "no limit of the casino" for that limit only, never 0 and never the other limit's value.
+    assert.equal(boostMaxCents(ana, { maxCents: 5000n, maxChancePpm: null }), 5000n);
+    assert.deepEqual(boostDecision(ana, 5000n, { maxCents: 5000n, maxChancePpm: null }), { decision: 'accepted', boostCents: 5000n, chancePpm: 418_500 });
+    assert.equal(boostMaxCents(ana, { maxCents: null, maxChancePpm: 300_000 }), 2451n);
+    assert.deepEqual(boostDecision(ana, 2451n, { maxCents: null, maxChancePpm: 300_000 }), { decision: 'accepted', boostCents: 2451n, chancePpm: 299_972 });
+    assert.deepEqual(boostDecision(ana, 2452n, { maxCents: null, maxChancePpm: 300_000 }), { decision: 'refused', refusal: 'boost_too_high', boostMaxCents: 2451n });
+    // Both null is the same as no casino limits at all.
+    assert.equal(boostMaxCents(ana, { maxCents: null, maxChancePpm: null }), 15_999n);
+  });
+
+  it('refuses casino limits with a field left out, instead of reading it as "no limit"', () => {
+    assert.throws(() => boostMaxCents(ana, { maxCents: 5000n } as unknown as BoostLimits), /chance limit .* was undefined/);
+    assert.throws(() => boostMaxCents(ana, { maxChancePpm: 300_000 } as unknown as BoostLimits), /money limit .* was undefined/);
   });
 });
 
@@ -202,43 +284,43 @@ describe('a version 4 step on the step page (KAN-1569 plan v1.1 T1)', () => {
     assert.deepEqual(unpaid.checks.upgradeChance, { ok: false, expected: '288016', computed: '188000' });
   });
 
-  it('verifies a step with no amount above the cap: 40.00 to 41.00 EUR at exactly 93 %, 907 318 ppm (M-C3)', async () => {
+  it('verifies a step with no amount above 50 %: 40.00 to 41.00 EUR at exactly 93 %, 907 318 ppm', async () => {
     const report = await verifyUpgradeStep(await stepRecord(EXACT, 0, 1, 907_318));
     assert.equal(report.status, 'verified', report.summary);
   });
 
-  it('runs the cap\'s edge as a recorded step: 14.06 EUR verifies, 14.07 EUR at 500 001 ppm fails on the cap (SHOULD 2)', async () => {
+  it('verifies both sides of the old 50 % cap as recorded steps: 14.06 EUR at 499 909, 14.07 EUR at 500 001 (V2b)', async () => {
     assert.equal(upgradeStepRateBps(CAP_EDGE, 4), 9300);
     const under = await verifyUpgradeStep(await stepRecord(CAP_EDGE, 0, 1, 499_909, '1406'));
     assert.equal(under.status, 'verified', under.summary);
     const over = await verifyUpgradeStep(await stepRecord(CAP_EDGE, 0, 1, 500_001, '1407'));
-    assert.equal(over.status, 'failed');
-    assert.deepEqual(over.checks.boostAmount, {
-      ok: false,
-      expected: '1407 cents within the limits of version 4',
-      computed: '1407 cents gives a chance of 500001 ppm, above the cap of 500000 ppm',
-    });
-    // The chance itself is the honest one: only the amount's limit fails.
-    assert.equal(over.checks.upgradeChance?.ok, true);
+    assert.equal(over.status, 'verified', over.summary);
+    assert.deepEqual(over.checks.boostAmount, { ok: true, expected: '1407 cents within the limits of version 4', computed: '1407 cents within the limits of version 4' });
   });
 
-  // The five failing steps of plan §4, one per limit; each fails on its own check with its own text.
-  it('fails 1,000.01 EUR on 40 to 2,000 EUR: above the ceiling (M-S1)', async () => {
+  // The steps the old ceiling and the old cap failed (plan v1.1 §4, M-S1 and M-S2) now verify.
+  it('verifies 1,000.01 EUR on 40 to 2,000 EUR at 483 605 ppm: no fixed ceiling (V1b)', async () => {
     const report = await verifyUpgradeStep(await stepRecord(BOX_A, 0, 3, 483_605, '100001'));
-    assert.equal(report.status, 'failed');
-    assert.deepEqual(report.checks.boostAmount, {
-      ok: false,
-      expected: '100001 cents within the limits of version 4',
-      computed: '100001 cents is above the ceiling of 100000 cents',
-    });
-    assert.equal(report.checks.upgradeChance?.ok, true);
+    assert.equal(report.status, 'verified', report.summary);
+    assert.equal(report.checks.boostAmount?.ok, true);
   });
 
-  it('fails 67.53 EUR on 40 to 200 EUR: 500 015 ppm, above the cap (M-S2)', async () => {
+  it('verifies 67.53 EUR on 40 to 200 EUR at 500 015 ppm, and Ana\'s most, 159.99 EUR at 929 954 (V2b)', async () => {
     const report = await verifyUpgradeStep(await stepRecord(BOX_A, 0, 1, 500_015, '6753'));
-    assert.equal(report.status, 'failed');
-    assert.equal(report.checks.boostAmount?.computed, '6753 cents gives a chance of 500015 ppm, above the cap of 500000 ppm');
+    assert.equal(report.status, 'verified', report.summary);
+    const most = await verifyUpgradeStep(await stepRecord(BOX_A, 0, 1, 929_954, '15999'));
+    assert.equal(most.status, 'verified', most.summary);
   });
+
+  it('verifies 98,999.90 EUR on 1,000 to 100,000 EUR at 930 000, and fails 98,999.91 EUR on its last cent (V5b)', async () => {
+    const most = await verifyUpgradeStep(await stepRecord(BOX_A, 2, 4, 930_000, '9899990'));
+    assert.equal(most.status, 'verified', most.summary);
+    const lost = await verifyUpgradeStep(await stepRecord(BOX_A, 2, 4, 930_000, '9899991'));
+    assert.equal(lost.status, 'failed');
+    assert.equal(lost.checks.boostAmount?.computed, 'the last cent of 9899991 cents raises nothing: 9899990 cents give 930000 ppm too');
+  });
+
+  // The failing steps of plan v1.1 §4 that keep their rule; each fails on its own check with its own text.
 
   it('fails 0.10 EUR on 1,000 to 100,000 EUR: its last cent raises nothing (M-S3)', async () => {
     const report = await verifyUpgradeStep(await stepRecord(BOX_A, 2, 4, 9301, '10'));
@@ -293,10 +375,8 @@ describe('a version 4 win on the open page (KAN-1569 plan v1.1 L9)', () => {
 
   // One failing input for each variant of the open page's amount sentence (SHOULD 4).
   const variants: [string, () => Promise<VerificationInput>, string][] = [
-    ['above the ceiling (M-O3)', () => winRecord(BOX_A, 0, 3, 483_605, '100001'), 'amount refused, 100001 cents is above the ceiling of 100000 cents'],
-    ['above the cap', () => winRecord(BOX_A, 0, 1, 500_015, '6753'), 'amount refused, 6753 cents gives a chance of 500015 ppm, above the cap of 500000 ppm'],
-    ['its last cent raises nothing', () => winRecord(BOX_A, 2, 4, 9301, '10'), 'amount refused, the last cent of 10 cents raises nothing: 9 cents give 9301 ppm too'],
-    ['reaches the target', () => winRecord(BOX_A, 0, 1, 999_999, '16000'), "amount refused, the value staked plus 16000 cents reaches the target's value"],
+    ['its last cent raises nothing (M-O3)', () => winRecord(BOX_A, 2, 4, 9301, '10'), 'amount refused, the last cent of 10 cents raises nothing: 9 cents give 9301 ppm too'],
+    ['reaches the target (M-O3)', () => winRecord(BOX_A, 0, 1, 999_999, '16000'), "amount refused, the value staked plus 16000 cents reaches the target's value"],
     ['on version 3 (M-O2)', () => winRecord(familyBox('upgradeBoostChance', 'boost-box-c-9400', 3), 0, 1, 288_016, '2128'), 'amount refused, version 3 of the upgrade rules has no amount'],
   ];
   for (const [name, input, computed] of variants) {
@@ -313,6 +393,14 @@ describe('a version 4 win on the open page (KAN-1569 plan v1.1 L9)', () => {
       }
     });
   }
+
+  it('verifies the wins the old ceiling and the old cap failed: 1,000.01 EUR at 483 605, 67.53 EUR at 500 015 (P9b, P9c)', async () => {
+    // The draw, 261 902, wins at both chances, so each win is checked at the chance with its amount.
+    for (const record of [await winRecord(BOX_A, 0, 3, 483_605, '100001'), await winRecord(BOX_A, 0, 1, 500_015, '6753')]) {
+      const report = await verify(record);
+      assert.equal(report.status, 'verified', report.summary);
+    }
+  });
 
   it('writes version 4\'s win caveat, with the amount recorded (M-V2)', async () => {
     const report = await verify(await winRecord(BOX_C, 0, 1, 288_016, '2128'));

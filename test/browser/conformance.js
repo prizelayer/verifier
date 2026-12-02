@@ -525,9 +525,12 @@ export async function runConformance(fixture) {
   const boostSections = [['upgradeBoostChance', fixture.upgradeBoostChance], ['upgradeBoostLimits', fixture.upgradeBoostLimits]];
   for (const [name, body] of boostSections) {
     const c = body.constants;
-    for (const field of ['engineVersion', 'maxSteps', 'minChancePpm', 'offerMinChancePpm', 'stepRtpCapBps', 'stepRtpFloorBps', 'boostCeilingCents', 'boostMaxChancePpm']) {
+    for (const field of ['engineVersion', 'maxSteps', 'minChancePpm', 'offerMinChancePpm', 'stepRtpCapBps', 'stepRtpFloorBps']) {
       eq(`${name}.constants.${field}`, c[field], rule4?.[field]);
     }
+    // Version 4 has no fixed limit (ADR-KAN-1154 amendment 10): the rule carries none, and says it boosts.
+    eq(`${name}.rule.boosts`, rule4?.boosts, true);
+    eq(`${name}.rule.noFixedLimits`, 'boostCeilingCents' in rule4 || 'boostMaxChancePpm' in rule4, false);
     eq(`${name}.constants.engineType`, c.engineType, UPGRADE_ENGINE_TYPE);
   }
   const boostSeed = bytesFromHex(fixture.upgradeBoostChance.serverSeedHex);
@@ -555,7 +558,11 @@ export async function runConformance(fixture) {
         asserted.add(`${name}/${where}`);
         const label = `${name}:${where}`;
         const step = stepOf(vector, label);
-        const limits = { maxCents: BigInt(vector.casinoMaxCents), maxChancePpm: vector.casinoMaxChancePpm };
+        // Each casino limit is written, null for none; an absent one stays undefined and the library refuses it.
+        const limits = {
+          maxCents: vector.casinoMaxCents === null || vector.casinoMaxCents === undefined ? vector.casinoMaxCents : BigInt(vector.casinoMaxCents),
+          maxChancePpm: vector.casinoMaxChancePpm,
+        };
         eq(`${label}.plainChance`, boostChancePpm(step, 0n), vector.plainChancePpm);
         eq(`${label}.boostMaxCents`, boostMaxCents(step, limits), vector.boostMaxCents);
         for (const amount of vector.amounts) {

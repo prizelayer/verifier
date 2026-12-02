@@ -3,10 +3,10 @@ Killer: test/vectors.test.ts "every version 4 case, from its box" upgradeBoostCh
 Refs: KAN-1569 plan v1.1 section 4
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 53eb962..b00c328 100644
+index 34fe365..cc6d76a 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -1211,9 +1211,6 @@ export function boostDecision(step: BoostStep, boostCents: bigint, limits?: Boos
+@@ -1202,9 +1202,6 @@ export function boostDecision(step: BoostStep, boostCents: bigint, limits?: Boos
    const max = boostMaxCents(step, limits);
    if (boostCents > max) return { decision: 'refused', refusal: 'boost_too_high', boostMaxCents: max };
    const chancePpm = boostChancePpm(step, boostCents);
@@ -15,4 +15,4 @@ index 53eb962..b00c328 100644
 -  }
    // The limits that only rise with the amount hold at max, so they hold here; checked again because an
    // accepted amount past a limit is the one answer this function must never give.
-   if (boostCents > moneyCapOf(rule, limits) || chancePpm > chanceCapOf(rule, limits)) {
+   const money = moneyCapOf(limits);

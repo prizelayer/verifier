@@ -1,0 +1,21 @@
+KAN-1569 planted bug W4: a casino limit left out (undefined) is read as "no limit" instead of refused.
+Killer: test/upgrade-v4.test.ts "refuses casino limits with a field left out, instead of reading it as "no limit"".
+Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 34fe365..c2f358e 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1127,10 +1127,10 @@ function chanceCapOf(limits: BoostLimits | undefined): number | null {
+ 
+ function requireLimits(limits: BoostLimits | undefined): void {
+   if (limits === undefined) return;
+-  if (limits.maxCents !== null && (typeof limits.maxCents !== 'bigint' || limits.maxCents < 0n)) {
++  if (limits.maxCents != null && (typeof limits.maxCents !== 'bigint' || limits.maxCents < 0n)) {
+     throw new Error(`a casino's money limit is a whole number of cents, 0 or more, or null for none, was ${String(limits.maxCents)}`);
+   }
+-  if (limits.maxChancePpm !== null && (!Number.isInteger(limits.maxChancePpm) || limits.maxChancePpm < 0)) {
++  if (limits.maxChancePpm != null && (!Number.isInteger(limits.maxChancePpm) || limits.maxChancePpm < 0)) {
+     throw new Error(`a casino's chance limit is a whole number of ppm, 0 or more, or null for none, was ${String(limits.maxChancePpm)}`);
+   }
+ }
