@@ -1,0 +1,17 @@
+KAN-2058 PR-V planted bug C13: The closed form of the least stake drops its + 1.
+Killer: test/vectors.test.ts "example-1-ana" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..f7e08a0 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2668,7 +2668,7 @@ function catalogueRawChance(rateBps: number, stakeCents: bigint, targetCents: bi
+  * V = floor((w − 1) × t / (R × 100)) + 1. Every operand is 0 or more, so bigint division is the floor.
+  */
+ function catalogueLeastStake(rateBps: number, targetCents: bigint, wantedPpm: bigint): bigint {
+-  return ((wantedPpm - 1n) * targetCents) / (BigInt(rateBps) * CATALOGUE_PPM_PER_BPS) + 1n;
++  return ((wantedPpm - 1n) * targetCents) / (BigInt(rateBps) * CATALOGUE_PPM_PER_BPS);
+ }
+ 
+ /**

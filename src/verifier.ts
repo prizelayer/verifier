@@ -2554,3 +2554,241 @@ function requireStepShape(input: UpgradeStepInput): void {
   need(typeof e.chanceCompact === 'string', 'expected.chanceCompact');
   recordedAmountCents(e.boostCents, 'expected.boostCents');
 }
+
+// ---------------------------------------------------------------------------
+// The catalogue draw, version 1 — specs/catalogue-games-contract.md §1–§3
+// ---------------------------------------------------------------------------
+
+/** The engine of a catalogue upgrade and of a Moonshot, as a round records it. */
+export const CATALOGUE_ENGINE_TYPE = 'catalogue_draw';
+export const CATALOGUE_ENGINE_VERSION = 1;
+export const CATALOGUE_VERIFIER_REF = 'verifier://catalogue-draw-v1';
+
+/** The least chance a round may have: 0.1 %. */
+export const CATALOGUE_MIN_CHANCE_PPM = 1_000;
+
+/** Every game returns at least 93 %: the lowest rate a casino may set. */
+export const CATALOGUE_RTP_FLOOR_BPS = 9_300;
+
+/** The highest buy-back rate of an item in a box, the claim the highest rate must keep below the stake. */
+export const CATALOGUE_BUY_BACK_CAP_BPS = 9_900;
+
+export const CATALOGUE_RATE_MIN_BPS = CATALOGUE_RTP_FLOOR_BPS;
+
+/**
+ * Derived, never typed: floor(9 900 × 999 / 1 000) = 9 890. Rounding up can give a round up to m / (m − 1) of
+ * its rate (m the least chance), so an item claimed at the 99 % cap stays below the stake only up to here; at
+ * 9 891 a claim can cost 1.000091 times the stake. It comes from the cap, never from 10 000, so every item of a
+ * shared snapshot is safe at every allowed rate.
+ */
+export const CATALOGUE_RATE_MAX_BPS = Math.floor(
+  (CATALOGUE_BUY_BACK_CAP_BPS * (CATALOGUE_MIN_CHANCE_PPM - 1)) / CATALOGUE_MIN_CHANCE_PPM,
+);
+
+/** Control U runs once, at the highest allowed rate, so one snapshot is safe at every casino. */
+export const CATALOGUE_CONTROL_RATE_BPS = CATALOGUE_RATE_MAX_BPS;
+
+/** Why a round is refused, in the platform's words and in the order the checks run. */
+export type CatalogueRefusal =
+  | 'rate_out_of_bounds'
+  | 'stake_missing'
+  | 'stake_not_below_target'
+  | 'chance_too_low'
+  | 'money_cent_lost'
+  | 'control_refused';
+
+/** Why an item may not be published, in the platform's words and in the order the rules run. */
+export type CataloguePublishRefusal =
+  | 'buy_back_not_positive'
+  | 'buy_back_above_market'
+  | 'market_basis_mismatch'
+  | 'claim_control';
+
+/**
+ * The numbers one round is decided on, in cents: the casino's rate the round recorded, the market value of the
+ * prizes staked (0 for a Moonshot), the money added, and the target's value and market value. The platform's
+ * `CatalogueRoundFacts` holds the same five facts.
+ */
+export interface CatalogueRoundFacts {
+  rateBps: number;
+  stakedValueCents: bigint;
+  moneyCents: bigint;
+  targetValueCents: bigint;
+  targetMarketCents: bigint;
+}
+
+/** The answer for one round: accepted at a chance, or refused with the word of the first check that failed. */
+export type CatalogueVerdict =
+  | { verdict: 'accepted'; chancePpm: number }
+  | { verdict: 'refused'; word: CatalogueRefusal };
+
+/** One snapshot item's values as control U reads them; `own` is the item's own buy-back, `market` its shop price. */
+export interface CatalogueItemValues {
+  marketValueCents: bigint;
+  valueCents: bigint;
+  valueBasis: 'own' | 'market';
+}
+
+/** The two games a catalogue round can be. */
+export type CatalogueGame = 'upgrade' | 'moonshot';
+
+export function catalogueRateInBounds(rateBps: number): boolean {
+  return Number.isInteger(rateBps) && rateBps >= CATALOGUE_RATE_MIN_BPS && rateBps <= CATALOGUE_RATE_MAX_BPS;
+}
+
+function requireCatalogueRate(rateBps: number): void {
+  if (!catalogueRateInBounds(rateBps)) {
+    throw new Error(
+      `a catalogue rate is within ${CATALOGUE_RATE_MIN_BPS}..${CATALOGUE_RATE_MAX_BPS} bps, was ${String(rateBps)}`,
+    );
+  }
+}
+
+function requireCents(value: bigint, what: string): void {
+  if (typeof value !== 'bigint' || value < 0n) {
+    throw new Error(`${what} is a whole number of cents, 0 or more, was ${String(value)}`);
+  }
+}
+
+/** ppm per basis point: R bps of 1 000 000 ppm is R × 100. */
+// 1 000 000 ppm / 10 000 bps. A literal, so a bundle that imports none of the catalogue draw (the page)
+// keeps no trace of it; every chance in the fixture depends on it.
+const CATALOGUE_PPM_PER_BPS = 100n;
+
+/**
+ * ceil(R × 100 × V / t) with no bound checks, for V >= 0 and t > 0: {@link catalogueChancePpm} checks the bounds,
+ * and the lost-cent check reads p(V − 1), where V − 1 may be 0 and p(0) is 0.
+ */
+function catalogueRawChance(rateBps: number, stakeCents: bigint, targetCents: bigint): bigint {
+  const exact = BigInt(rateBps) * CATALOGUE_PPM_PER_BPS * stakeCents;
+  return (exact + targetCents - 1n) / targetCents;
+}
+
+/**
+ * The least V with p(V) >= `wantedPpm`: p(V) >= w exactly when R × 100 × V > (w − 1) × t, so
+ * V = floor((w − 1) × t / (R × 100)) + 1. Every operand is 0 or more, so bigint division is the floor.
+ */
+function catalogueLeastStake(rateBps: number, targetCents: bigint, wantedPpm: bigint): bigint {
+  return ((wantedPpm - 1n) * targetCents) / (BigInt(rateBps) * CATALOGUE_PPM_PER_BPS) + 1n;
+}
+
+/**
+ * The chance of a round staking `stakeCents` (prizes plus money) on a target of `targetCents`, in ppm:
+ * `ceil(R × 100 × V / t)`, rounded up so that no round returns less than its rate. Exact in bigint. Throws for a
+ * rate out of bounds or a stake outside 0 < V < t, which have no chance to compute.
+ *
+ * Ana stakes 20.00 on the 200.00 jersey at 9 300: 93 000 ppm.
+ * Refs: KAN-2058, contract v1.2 §1
+ */
+export function catalogueChancePpm(rateBps: number, stakeCents: bigint, targetCents: bigint): number {
+  requireCatalogueRate(rateBps);
+  requireCents(stakeCents, 'a stake');
+  requireCents(targetCents, "a target's value");
+  if (stakeCents <= 0n || stakeCents >= targetCents) {
+    throw new Error(`a stake is above 0 and below the target's value: ${stakeCents} -> ${targetCents}`);
+  }
+  return Number(catalogueRawChance(rateBps, stakeCents, targetCents));
+}
+
+/**
+ * The six checks of a round, in the platform's order; the first that fails gives the word, so the word does not
+ * depend on how the checks are written. The lost-cent check applies to money only: a cent of money that buys no
+ * chance is a cent taken for nothing, while a staked prize's value is what it is. A negative amount is a broken
+ * input, never a player's choice, so it throws.
+ * Refs: KAN-2058, contract v1.2 §1
+ */
+export function catalogueDecide(facts: CatalogueRoundFacts): CatalogueVerdict {
+  requireCents(facts.stakedValueCents, 'a staked value');
+  requireCents(facts.moneyCents, 'money added');
+  requireCents(facts.targetValueCents, "a target's value");
+  requireCents(facts.targetMarketCents, "a target's market value");
+  const rate = facts.rateBps;
+  const t = facts.targetValueCents;
+  const v = facts.stakedValueCents + facts.moneyCents;
+  if (!catalogueRateInBounds(rate)) return { verdict: 'refused', word: 'rate_out_of_bounds' };
+  if (v <= 0n) return { verdict: 'refused', word: 'stake_missing' };
+  if (v >= t) return { verdict: 'refused', word: 'stake_not_below_target' };
+  const p = catalogueRawChance(rate, v, t);
+  if (p < BigInt(CATALOGUE_MIN_CHANCE_PPM)) return { verdict: 'refused', word: 'chance_too_low' };
+  if (facts.moneyCents > 0n && p <= catalogueRawChance(rate, v - 1n, t)) {
+    return { verdict: 'refused', word: 'money_cent_lost' };
+  }
+  if (p * facts.targetMarketCents > BigInt(PPM_TOTAL) * v) return { verdict: 'refused', word: 'control_refused' };
+  return { verdict: 'accepted', chancePpm: Number(p) };
+}
+
+/**
+ * The most money a round with `heldCents` staked may add: the largest b >= 0 with held + b < t whose last cent
+ * raised the chance, or 0 when there is none. The chance never falls as the stake grows, so that last cent is the
+ * least stake that reaches p(t − 1), the top chance below the target, found by the closed form, never a search.
+ * Refs: KAN-2058, contract v1.2 §2
+ */
+export function catalogueMoneyMaxCents(rateBps: number, heldCents: bigint, targetCents: bigint): bigint {
+  requireCatalogueRate(rateBps);
+  requireCents(heldCents, 'a held value');
+  requireCents(targetCents, "a target's value");
+  if (heldCents >= targetCents - 1n) return 0n;
+  const top = catalogueRawChance(rateBps, targetCents - 1n, targetCents);
+  const most = catalogueLeastStake(rateBps, targetCents, top) - heldCents;
+  return most > 0n ? most : 0n;
+}
+
+/**
+ * The money a key costs: the least b >= 1 with p(held + b) >= `wantedPpm` and held + b < t, or null when there is
+ * none, which is also the case when the held prizes alone already reach the chance. `wantedPpm` is an absolute
+ * chance ({@link catalogueWantedPpm}). The amount is the least stake for its chance, so its last cent always
+ * raised the chance.
+ * Refs: KAN-2058, contract v1.2 §2
+ */
+export function catalogueKeyMoneyCents(
+  rateBps: number,
+  heldCents: bigint,
+  targetCents: bigint,
+  wantedPpm: number,
+): bigint | null {
+  requireCatalogueRate(rateBps);
+  requireCents(heldCents, 'a held value');
+  requireCents(targetCents, "a target's value");
+  if (!Number.isInteger(wantedPpm) || wantedPpm < 1) {
+    throw new Error(`a wanted chance is a whole number of ppm, at least 1, was ${String(wantedPpm)}`);
+  }
+  const v = catalogueLeastStake(rateBps, targetCents, BigInt(wantedPpm));
+  return v > heldCents && v < targetCents ? v - heldCents : null;
+}
+
+/**
+ * The chance a key of `points` percentage points aims at: the chance of the prizes staked (`heldChancePpm`) plus
+ * `points` × 10 000 ppm on an upgrade; `points` × 10 000 ppm on a Moonshot, which stakes no prize.
+ * Refs: KAN-2058, contract v1.2 §2
+ */
+export function catalogueWantedPpm(game: CatalogueGame, heldChancePpm: number, points: number): number {
+  if (!Number.isInteger(points) || points < 1) throw new Error(`a key adds at least 1 point, was ${String(points)}`);
+  if (game === 'moonshot') return points * PPM_PER_POINT;
+  if (game !== 'upgrade') throw new Error(`a catalogue game is upgrade or moonshot, was ${String(game)}`);
+  if (!Number.isInteger(heldChancePpm) || heldChancePpm < 0) {
+    throw new Error(`a held chance is a whole number of ppm, 0 or more, was ${String(heldChancePpm)}`);
+  }
+  return heldChancePpm + points * PPM_PER_POINT;
+}
+
+/**
+ * Control U for one item, at {@link CATALOGUE_CONTROL_RATE_BPS} and with no rate input: null when the item may be
+ * published, else the word of the first rule it breaks. The value is positive; it is at most the market value; a
+ * market item's value is its market value exactly; and last the claim control `Rc × M × m <= 10 000 × t × (m − 1)`,
+ * which keeps a claimed item below the stake on average even after rounding up.
+ * Refs: KAN-2058, contract v1.2 §3
+ */
+export function cataloguePublishRefusal(item: CatalogueItemValues): CataloguePublishRefusal | null {
+  const t = item.valueCents;
+  const m = item.marketValueCents;
+  if (typeof t !== 'bigint' || typeof m !== 'bigint') throw new Error('an item\'s values are bigint cents');
+  if (item.valueBasis !== 'own' && item.valueBasis !== 'market') {
+    throw new Error(`an item's basis is own or market, was ${String(item.valueBasis)}`);
+  }
+  const least = BigInt(CATALOGUE_MIN_CHANCE_PPM);
+  if (t <= 0n) return 'buy_back_not_positive';
+  if (t > m) return 'buy_back_above_market';
+  if (item.valueBasis === 'market' && t !== m) return 'market_basis_mismatch';
+  if (BigInt(CATALOGUE_CONTROL_RATE_BPS) * m * least > 10_000n * t * (least - 1n)) return 'claim_control';
+  return null;
+}

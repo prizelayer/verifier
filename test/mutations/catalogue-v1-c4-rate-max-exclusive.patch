@@ -1,0 +1,17 @@
+KAN-2058 PR-V planted bug C4: The highest rate is excluded from the bounds.
+Killer: test/vectors.test.ts "has the rate it says it has" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..4765d9e 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2633,7 +2633,7 @@ export interface CatalogueItemValues {
+ export type CatalogueGame = 'upgrade' | 'moonshot';
+ 
+ export function catalogueRateInBounds(rateBps: number): boolean {
+-  return Number.isInteger(rateBps) && rateBps >= CATALOGUE_RATE_MIN_BPS && rateBps <= CATALOGUE_RATE_MAX_BPS;
++  return Number.isInteger(rateBps) && rateBps >= CATALOGUE_RATE_MIN_BPS && rateBps < CATALOGUE_RATE_MAX_BPS;
+ }
+ 
+ function requireCatalogueRate(rateBps: number): void {

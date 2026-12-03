@@ -13,6 +13,15 @@ import { describe, it } from 'node:test';
 
 import {
   ACCEPTANCE_THRESHOLD,
+  CATALOGUE_BUY_BACK_CAP_BPS,
+  CATALOGUE_CONTROL_RATE_BPS,
+  CATALOGUE_ENGINE_TYPE,
+  CATALOGUE_ENGINE_VERSION,
+  CATALOGUE_MIN_CHANCE_PPM,
+  CATALOGUE_RATE_MAX_BPS,
+  CATALOGUE_RATE_MIN_BPS,
+  CATALOGUE_RTP_FLOOR_BPS,
+  CATALOGUE_VERIFIER_REF,
   CHUNK_OFFSETS,
   PPM_TOTAL,
   SERVER_SEED_BYTES,
@@ -30,6 +39,13 @@ import {
   boostKeys,
   boostMaxCents,
   bytesFromHex,
+  catalogueChancePpm,
+  catalogueDecide,
+  catalogueKeyMoneyCents,
+  catalogueMoneyMaxCents,
+  cataloguePublishRefusal,
+  catalogueRateInBounds,
+  catalogueWantedPpm,
   commitment,
   derive,
   editionBytes,
@@ -56,6 +72,7 @@ import {
   type BoostLimits,
   type BoostRefusal,
   type BoostStep,
+  type CatalogueGame,
   type Edition,
   type SlotOdds,
   type UpgradeStepInput,
@@ -2033,15 +2050,181 @@ function refusedBy(step: BoostStep, b: bigint, decision: Extract<BoostDecision, 
   return 'lastCent';
 }
 
+const CATALOGUE = FIXTURE.catalogueDraw;
+
+interface CatalogueKeyVector {
+  points: number;
+  wantedPpm: number;
+  moneyCents: number | null;
+  chancePpm: number | null;
+}
+
+interface CatalogueCaseVector {
+  id: string;
+  game: CatalogueGame;
+  stakedValueCents: number;
+  moneyCents: number;
+  targetValueCents: number;
+  targetMarketCents: number;
+  stakeCents: number;
+  verdict: 'accepted' | 'refused';
+  chancePpm?: number;
+  word?: string;
+  /** Present only when the rate is in bounds and the prizes staked are under the target's value. */
+  moneyMaxCents?: number;
+  moneyMaxChancePpm?: number;
+  keys?: CatalogueKeyVector[];
+}
+
+interface CatalogueFamily {
+  id: string;
+  rateBps: number;
+  rateInBounds: boolean;
+  cases: CatalogueCaseVector[];
+  leastChance?: {
+    targetValueCents: number;
+    targetMarketCents: number;
+    leastStakeCents: number;
+    chancePpm: number;
+    belowChancePpm: number;
+  };
+}
+
+interface CatalogueItemVector {
+  id: string;
+  marketValueCents: number;
+  valueCents: number;
+  valueBasis: 'own' | 'market';
+  refusal: string | null;
+}
+
+/** The chance of `stake` on the case's target, 0 when nothing is staked (a Moonshot's prizes). */
+function catalogueChanceOrZero(rate: number, stake: bigint, target: bigint): number {
+  return stake === 0n ? 0 : catalogueChancePpm(rate, stake, target);
+}
+
+function checkCatalogueCase(family: CatalogueFamily, vector: CatalogueCaseVector): void {
+  const rate = family.rateBps;
+  const s = BigInt(vector.stakedValueCents);
+  const b = BigInt(vector.moneyCents);
+  const t = BigInt(vector.targetValueCents);
+  assert.equal(vector.stakeCents, vector.stakedValueCents + vector.moneyCents, 'stakeCents');
+  if (vector.game === 'moonshot') assert.equal(vector.stakedValueCents, 0, 'a Moonshot stakes no prize');
+
+  const verdict = catalogueDecide({
+    rateBps: rate,
+    stakedValueCents: s,
+    moneyCents: b,
+    targetValueCents: t,
+    targetMarketCents: BigInt(vector.targetMarketCents),
+  });
+  assert.deepEqual(
+    verdict,
+    vector.verdict === 'accepted'
+      ? { verdict: 'accepted', chancePpm: vector.chancePpm }
+      : { verdict: 'refused', word: vector.word },
+    'verdict',
+  );
+
+  // The money limit and the keys exist only for a round the rate and the prizes staked leave open.
+  const open = family.rateInBounds && s < t;
+  assert.equal(vector.moneyMaxCents !== undefined, open, 'moneyMaxCents present exactly when the round is open');
+  assert.equal(vector.keys !== undefined, open, 'keys present exactly when the round is open');
+  if (!open) return;
+
+  const most = catalogueMoneyMaxCents(rate, s, t);
+  assert.equal(most, BigInt(vector.moneyMaxCents as number), 'moneyMaxCents');
+  assert.equal(catalogueChanceOrZero(rate, s + most, t), vector.moneyMaxChancePpm, 'moneyMaxChancePpm');
+
+  const keys = vector.keys as CatalogueKeyVector[];
+  assert.deepEqual(keys.map((k) => k.points), CATALOGUE.constants.keyPoints, 'one key per key point, in order');
+  const held = vector.game === 'upgrade' ? catalogueChancePpm(rate, s, t) : 0;
+  for (const key of keys) {
+    const wanted = catalogueWantedPpm(vector.game, held, key.points);
+    assert.equal(wanted, key.wantedPpm, `key ${key.points}: wantedPpm`);
+    const money = catalogueKeyMoneyCents(rate, s, t, wanted);
+    assert.equal(money === null ? null : Number(money), key.moneyCents, `key ${key.points}: moneyCents`);
+    const chance = money === null ? null : catalogueChancePpm(rate, s + money, t);
+    assert.equal(chance, key.chancePpm, `key ${key.points}: chancePpm`);
+  }
+}
+
+describe('catalogue draw version 1: the constants', () => {
+  it('agree with the constants compiled into this library', () => {
+    const c = CATALOGUE.constants;
+    assert.equal(c.engineType, CATALOGUE_ENGINE_TYPE);
+    assert.equal(c.engineVersion, CATALOGUE_ENGINE_VERSION);
+    assert.equal(c.verifierRef, CATALOGUE_VERIFIER_REF);
+    assert.equal(c.minChancePpm, CATALOGUE_MIN_CHANCE_PPM);
+    assert.equal(c.rtpFloorBps, CATALOGUE_RTP_FLOOR_BPS);
+    assert.equal(c.buyBackCapBps, CATALOGUE_BUY_BACK_CAP_BPS);
+    assert.equal(c.rateMinBps, CATALOGUE_RATE_MIN_BPS);
+    assert.equal(c.rateMaxBps, CATALOGUE_RATE_MAX_BPS);
+    assert.equal(c.controlRateBps, CATALOGUE_CONTROL_RATE_BPS);
+    assert.ok(Array.isArray(c.keyPoints) && c.keyPoints.length > 0, 'keyPoints');
+    assert.equal(Object.keys(c).length, 10, 'no constant this suite does not compare');
+  });
+});
+
+describe('catalogue draw version 1: every round, its money limit and its keys', () => {
+  for (const family of CATALOGUE.families as CatalogueFamily[]) {
+    describe(family.id, () => {
+      it('has the rate it says it has', () => {
+        record('catalogueDraw', family.id);
+        assert.equal(catalogueRateInBounds(family.rateBps), family.rateInBounds, 'rateInBounds');
+      });
+      for (const vector of family.cases) {
+        it(vector.id, () => {
+          record('catalogueDraw', `${family.id}/${vector.id}`);
+          for (const key of vector.keys ?? []) record('catalogueDraw', `${family.id}/${vector.id}/key-${key.points}`);
+          checkCatalogueCase(family, vector);
+        });
+      }
+      const least = family.leastChance;
+      if (least !== undefined) {
+        it('leastChance', () => {
+          record('catalogueDraw', `${family.id}/leastChance`);
+          const t = BigInt(least.targetValueCents);
+          const stake = catalogueKeyMoneyCents(family.rateBps, 0n, t, CATALOGUE_MIN_CHANCE_PPM);
+          assert.equal(stake, BigInt(least.leastStakeCents), 'leastStakeCents');
+          const v = stake as bigint;
+          assert.equal(catalogueChancePpm(family.rateBps, v, t), least.chancePpm, 'chancePpm');
+          assert.equal(catalogueChanceOrZero(family.rateBps, v - 1n, t), least.belowChancePpm, 'belowChancePpm');
+          assert.ok(least.belowChancePpm < CATALOGUE_MIN_CHANCE_PPM, 'one cent less is under the least chance');
+        });
+      }
+    });
+  }
+});
+
+describe('catalogue draw version 1: control U on every item', () => {
+  for (const item of CATALOGUE.publishItems as CatalogueItemVector[]) {
+    it(item.id, () => {
+      record('catalogueDraw', `item/${item.id}`);
+      const refusal = cataloguePublishRefusal({
+        marketValueCents: BigInt(item.marketValueCents),
+        valueCents: BigInt(item.valueCents),
+        valueBasis: item.valueBasis,
+      });
+      assert.equal(refusal, item.refusal);
+    });
+  }
+});
+
 /** The lists a family or a case may carry, each asserted by a loop above. Any other list is a new kind of vector. */
 const FAMILY_LISTS = new Set(['slots', 'queries', 'cases', 'steps']);
 const CASE_LISTS = new Set(['amounts', 'keyPoints', 'keys']);
+/** The objects a family may carry, each asserted above (a catalogue family's least Moonshot stake). */
+const FAMILY_OBJECTS = new Set(['leastChance']);
+/** The lists a body with families may carry next to them, each asserted above. */
+const SECTION_LISTS = new Set(['families', 'publishItems']);
 
 interface AnyFamily {
   id: string;
   queries?: unknown[];
-  cases?: { id: string; amounts: { boostCents: number }[]; keyPoints?: number[] }[];
+  cases?: { id: string; amounts?: { boostCents: number }[]; keyPoints?: number[]; keys?: { points: number }[] }[];
   steps?: { id: string }[];
+  leastChance?: unknown;
 }
 
 /**
@@ -2057,11 +2240,22 @@ function expectedVectorIds(fixture: Record<string, unknown>): string[] {
     .flatMap(([section, body]) => {
       const families = (body as { families?: AnyFamily[] }).families;
       if (families !== undefined) {
-        return families.flatMap((f) => {
+        for (const [key, value] of Object.entries(body as object)) {
+          if (Array.isArray(value) && !SECTION_LISTS.has(key)) {
+            throw new Error(`${section} carries the list '${key}', which this suite never asserts`);
+          }
+        }
+        const items = ((body as { publishItems?: { id: string }[] }).publishItems ?? []).map(
+          (item) => `${section}/item/${item.id}`,
+        );
+        return [...items, ...families.flatMap((f) => {
           const where = `${section}/${f.id}`;
           for (const [key, value] of Object.entries(f)) {
             if (Array.isArray(value) && !FAMILY_LISTS.has(key)) {
               throw new Error(`family ${where} carries the list '${key}', which this suite never asserts`);
+            }
+            if (value !== null && typeof value === 'object' && !Array.isArray(value) && !FAMILY_OBJECTS.has(key)) {
+              throw new Error(`family ${where} carries the object '${key}', which this suite never asserts`);
             }
           }
           for (const c of f.cases ?? []) {
@@ -2076,12 +2270,14 @@ function expectedVectorIds(fixture: Record<string, unknown>): string[] {
             ...(f.queries ?? []).map((_, i) => `${where}/query-${i}`),
             ...(f.cases ?? []).flatMap((c) => [
               `${where}/${c.id}`,
-              ...c.amounts.map((amount) => `${where}/${c.id}/amount-${amount.boostCents}`),
-              ...(c.keyPoints ?? []).map((p) => `${where}/${c.id}/key-${p}`),
+              ...(c.amounts ?? []).map((amount) => `${where}/${c.id}/amount-${amount.boostCents}`),
+              // A version 4 case names its key points; a catalogue case carries only its keys, each with its points.
+              ...(c.keyPoints ?? (c.keys ?? []).map((k) => k.points)).map((p) => `${where}/${c.id}/key-${p}`),
             ]),
             ...(f.steps ?? []).map((step) => `${where}/${step.id}`),
+            ...(f.leastChance !== undefined ? [`${where}/leastChance`] : []),
           ];
-        });
+        })];
       }
       const vectors = (body as { vectors?: { id: string }[] }).vectors;
       if (!vectors?.length) {
@@ -2134,6 +2330,19 @@ describe('the completeness check fails closed (KAN-1569 plan v1.1 T2)', () => {
     assert.throws(() => checkEveryVectorAsserted(doctor((c) => c.families[0].cases[0].keyPoints.push(50)), reached));
     assert.throws(() => checkEveryVectorAsserted(doctor((c) => { c.families[0].cases[0].openings = [1]; }), reached), /carries the list 'openings'/);
     assert.throws(() => checkEveryVectorAsserted(doctor((c) => { c.families[0].openings = [1]; }), reached), /carries the list 'openings'/);
+  });
+
+  it('refuses a catalogue item, key or least stake left unasserted, and a list or object it does not know of', () => {
+    const doctor = (change: (copy: typeof CATALOGUE) => void) => {
+      const copy = structuredClone(CATALOGUE);
+      change(copy);
+      return withBody('catalogueDraw', copy);
+    };
+    assert.throws(() => checkEveryVectorAsserted(doctor((c) => c.publishItems.push({ ...c.publishItems[0], id: 'doctored' })), reached));
+    assert.throws(() => checkEveryVectorAsserted(doctor((c) => c.families[0].cases[0].keys.push({ points: 50 })), reached));
+    assert.throws(() => checkEveryVectorAsserted(doctor((c) => { c.families[5].leastChance = c.families[0].leastChance; }), reached));
+    assert.throws(() => checkEveryVectorAsserted(doctor((c) => { c.refusedItems = [1]; }), reached), /carries the list 'refusedItems'/);
+    assert.throws(() => checkEveryVectorAsserted(doctor((c) => { c.families[0].mostChance = {}; }), reached), /carries the object 'mostChance'/);
   });
 
   it('refuses two vectors with one id', () => {

@@ -1,0 +1,17 @@
+KAN-2058 PR-V planted bug C1: The chance is rounded down, not up.
+Killer: test/vectors.test.ts "example-1-ana" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..9a8aa96 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2660,7 +2660,7 @@ const CATALOGUE_PPM_PER_BPS = /* @__PURE__ */ BigInt(PPM_TOTAL / 10_000);
+  */
+ function catalogueRawChance(rateBps: number, stakeCents: bigint, targetCents: bigint): bigint {
+   const exact = BigInt(rateBps) * CATALOGUE_PPM_PER_BPS * stakeCents;
+-  return (exact + targetCents - 1n) / targetCents;
++  return exact / targetCents;
+ }
+ 
+ /**

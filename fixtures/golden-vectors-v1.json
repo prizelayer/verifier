@@ -4841,5 +4841,4162 @@
         ]
       }
     ]
+  },
+  "catalogueDraw": {
+    "specification": "specs/catalogue-games-contract.md §1–§3 — catalogue_draw version 1",
+    "note": "V = stakedValueCents + moneyCents (stakeCents); t = targetValueCents, M = targetMarketCents; R = the family's rateBps, an input of the round, never a constant. p = the ceiling of R · 100 · V / t, in ppm, exact integers only. A round is checked in this order, and the first check that fails gives the word: 0. rateMinBps <= R <= rateMaxBps, else rate_out_of_bounds; 1. V > 0, else stake_missing; 2. V < t, else stake_not_below_target; 3. p >= minChancePpm, else chance_too_low; 4. moneyCents = 0 or p(V) > p(V - 1), else money_cent_lost; 5. p · M <= 1,000,000 · V, else control_refused. A Moonshot stakes no win (stakedValueCents 0); an upgrade stakes one prize or more, and stakedValueCents is the sum of their market values. Only when R is in bounds and stakedValueCents < t, a case carries moneyMaxCents, the largest b >= 0 with s + b < t whose last cent raised p (0 when none), its chance moneyMaxChancePpm (0 when s + b is 0), and one key per keyPoints entry: wantedPpm is p(s) + points · 10,000 for an upgrade and points · 10,000 for a Moonshot, moneyCents the least b >= 1 with p(s + b) >= wantedPpm and s + b < t, null when none, and chancePpm p(s + moneyCents), null with it. leastChance is the least Moonshot stake on its target with p >= minChancePpm, its p, and p one cent lower. A published item is control U at controlRateBps, with no rate input; the first failing rule gives the refusal: valueCents > 0, else buy_back_not_positive; valueCents <= marketValueCents, else buy_back_above_market; a market item has valueCents = marketValueCents, else market_basis_mismatch; controlRateBps · M · m <= 10,000 · t · (m - 1) with m = minChancePpm, else claim_control; null when it passes.",
+    "constants": {
+      "buyBackCapBps": 9900,
+      "controlRateBps": 9890,
+      "engineType": "catalogue_draw",
+      "engineVersion": 1,
+      "keyPoints": [
+        5,
+        10,
+        25
+      ],
+      "minChancePpm": 1000,
+      "rateMaxBps": 9890,
+      "rateMinBps": 9300,
+      "rtpFloorBps": 9300,
+      "verifierRef": "verifier://catalogue-draw-v1"
+    },
+    "families": [
+      {
+        "id": "rate-9300",
+        "note": "Every case at a casino rate of 9300 bps.",
+        "rateBps": 9300,
+        "rateInBounds": true,
+        "cases": [
+          {
+            "id": "example-1-ana",
+            "note": "Example 1: Ana stakes her 12.00 EUR win and adds 8.00 EUR on the jersey.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 2000,
+            "verdict": "accepted",
+            "chancePpm": 93000,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 929954,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 105800,
+                "moneyCents": 1076,
+                "chancePpm": 105834
+              },
+              {
+                "points": 10,
+                "wantedPpm": 155800,
+                "moneyCents": 2151,
+                "chancePpm": 155822
+              },
+              {
+                "points": 25,
+                "wantedPpm": 305800,
+                "moneyCents": 5377,
+                "chancePpm": 305831
+              }
+            ]
+          },
+          {
+            "id": "example-2-sneaker",
+            "note": "Example 2: a Moonshot of 10.00 EUR on the sneaker, which is in no box and counts at its market value.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 46500,
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 929954,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1076,
+                "chancePpm": 50034
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2151,
+                "chancePpm": 100022
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5377,
+                "chancePpm": 250031
+              }
+            ]
+          },
+          {
+            "id": "example-3-rounding-edge",
+            "note": "Example 3: 10.01 EUR on 9,500.01 EUR; 1001 ppm at 95.00 %, below the least chance at 93.00 %.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1001,
+            "targetValueCents": 950001,
+            "targetMarketCents": 959596,
+            "stakeCents": 1001,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 950000,
+            "moneyMaxChancePpm": 930000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 51075,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 102150,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 255376,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "example-4-below-least-chance",
+            "note": "Example 4: 0.10 EUR on the jersey, below the least chance.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 10,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 10,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 929954,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1076,
+                "chancePpm": 50034
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2151,
+                "chancePpm": 100022
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5377,
+                "chancePpm": 250031
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max",
+            "note": "The most money on Ana's win.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18799,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 929954,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 929954,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 105800,
+                "moneyCents": 1076,
+                "chancePpm": 105834
+              },
+              {
+                "points": 10,
+                "wantedPpm": 155800,
+                "moneyCents": 2151,
+                "chancePpm": 155822
+              },
+              {
+                "points": 25,
+                "wantedPpm": 305800,
+                "moneyCents": 5377,
+                "chancePpm": 305831
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max-plus-one",
+            "note": "One cent more reaches the jersey's value.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target",
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 929954,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 105800,
+                "moneyCents": 1076,
+                "chancePpm": 105834
+              },
+              {
+                "points": 10,
+                "wantedPpm": 155800,
+                "moneyCents": 2151,
+                "chancePpm": 155822
+              },
+              {
+                "points": 25,
+                "wantedPpm": 305800,
+                "moneyCents": 5377,
+                "chancePpm": 305831
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-twenty-percent",
+            "note": "Example 1: the money for a chance of 20.00 %.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 3102,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 4302,
+            "verdict": "accepted",
+            "chancePpm": 200043,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 929954,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 105800,
+                "moneyCents": 1076,
+                "chancePpm": 105834
+              },
+              {
+                "points": 10,
+                "wantedPpm": 155800,
+                "moneyCents": 2151,
+                "chancePpm": 155822
+              },
+              {
+                "points": 25,
+                "wantedPpm": 305800,
+                "moneyCents": 5377,
+                "chancePpm": 305831
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact",
+            "note": "10.00 EUR on a target of R · 100 cents: exactly 1000 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 930000,
+            "targetMarketCents": 930000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 929999,
+            "moneyMaxChancePpm": 929999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact-one-cent-less",
+            "note": "9.99 EUR on the same target: 999 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 999,
+            "targetValueCents": 930000,
+            "targetMarketCents": 930000,
+            "stakeCents": 999,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 929999,
+            "moneyMaxChancePpm": 929999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-missing",
+            "note": "No win and no money.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 0,
+            "verdict": "refused",
+            "word": "stake_missing",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 929954,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1076,
+                "chancePpm": 50034
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2151,
+                "chancePpm": 100022
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5377,
+                "chancePpm": 250031
+              }
+            ]
+          },
+          {
+            "id": "stake-not-below-target",
+            "note": "A win worth the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 20000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target"
+          },
+          {
+            "id": "big-target-money-cent-gained",
+            "note": "1,000.00 EUR on 100,000.00 EUR: one cent raises p by one.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 1,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100001,
+            "verdict": "accepted",
+            "chancePpm": 9301,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 930000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59300,
+                "moneyCents": 537624,
+                "chancePpm": 59300
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109300,
+                "moneyCents": 1075259,
+                "chancePpm": 109300
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259300,
+                "moneyCents": 2688162,
+                "chancePpm": 259300
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-cent-lost",
+            "note": "Two cents: the second buys nothing, at every rate.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 2,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100002,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 930000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59300,
+                "moneyCents": 537624,
+                "chancePpm": 59300
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109300,
+                "moneyCents": 1075259,
+                "chancePpm": 109300
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259300,
+                "moneyCents": 2688162,
+                "chancePpm": 259300
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max",
+            "note": "The most money on 1,000.00 EUR: the top chance comes before the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899990,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999990,
+            "verdict": "accepted",
+            "chancePpm": 930000,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 930000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59300,
+                "moneyCents": 537624,
+                "chancePpm": 59300
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109300,
+                "moneyCents": 1075259,
+                "chancePpm": 109300
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259300,
+                "moneyCents": 2688162,
+                "chancePpm": 259300
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max-plus-one",
+            "note": "One cent more is a lost cent, not the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899991,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999991,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 930000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59300,
+                "moneyCents": 537624,
+                "chancePpm": 59300
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109300,
+                "moneyCents": 1075259,
+                "chancePpm": 109300
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259300,
+                "moneyCents": 2688162,
+                "chancePpm": 259300
+              }
+            ]
+          },
+          {
+            "id": "control-refused-tripwire",
+            "note": "A target worth half its market: check 5, the tripwire.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 500,
+            "targetValueCents": 1000,
+            "targetMarketCents": 2000,
+            "stakeCents": 500,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 999,
+            "moneyMaxChancePpm": 929070,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 54,
+                "chancePpm": 50220
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 108,
+                "chancePpm": 100440
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 269,
+                "chancePpm": 250170
+              }
+            ]
+          },
+          {
+            "id": "prizes-alone-cent-not-lost",
+            "note": "Three prizes of 7.03 EUR at market and no cash on 20,000.00 EUR. At 95.00 % the last cent of the prizes buys nothing (1002 ppm either way), and check 4 applies to money only, so the round is accepted; at 93.00 % its chance is below the least chance, so it is refused.",
+            "game": "upgrade",
+            "stakedValueCents": 2109,
+            "moneyCents": 0,
+            "targetValueCents": 2000000,
+            "targetMarketCents": 2020200,
+            "stakeCents": 2109,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 1997889,
+            "moneyMaxChancePpm": 930000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50981,
+                "moneyCents": 107526,
+                "chancePpm": 50981
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100981,
+                "moneyCents": 215053,
+                "chancePpm": 100981
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250981,
+                "moneyCents": 537633,
+                "chancePpm": 250981
+              }
+            ]
+          },
+          {
+            "id": "example-7-three-prizes",
+            "note": "Example 7: three prizes worth 300.00 EUR at market and 400.00 EUR cash on the 2,000.00 EUR watch.",
+            "game": "upgrade",
+            "stakedValueCents": 30000,
+            "moneyCents": 40000,
+            "targetValueCents": 200000,
+            "targetMarketCents": 202020,
+            "stakeCents": 70000,
+            "verdict": "accepted",
+            "chancePpm": 325500,
+            "moneyMaxCents": 169999,
+            "moneyMaxChancePpm": 929996,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 189500,
+                "moneyCents": 10753,
+                "chancePpm": 189502
+              },
+              {
+                "points": 10,
+                "wantedPpm": 239500,
+                "moneyCents": 21506,
+                "chancePpm": 239503
+              },
+              {
+                "points": 25,
+                "wantedPpm": 389500,
+                "moneyCents": 53764,
+                "chancePpm": 389503
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-top",
+            "note": "Prizes worth 199.99 EUR alone on the jersey: no cent of money fits under the target, so the most money is 0 and every key is null.",
+            "game": "upgrade",
+            "stakedValueCents": 19999,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 929954,
+            "moneyMaxCents": 0,
+            "moneyMaxChancePpm": 929954,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 979954,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 10,
+                "wantedPpm": 1029954,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1179954,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-mixed-keys",
+            "note": "Prizes worth 170.00 EUR alone on the jersey: the first two keys fit, the third would need the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 17000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 17000,
+            "verdict": "accepted",
+            "chancePpm": 790500,
+            "moneyMaxCents": 2999,
+            "moneyMaxChancePpm": 929954,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 840500,
+                "moneyCents": 1076,
+                "chancePpm": 840534
+              },
+              {
+                "points": 10,
+                "wantedPpm": 890500,
+                "moneyCents": 2151,
+                "chancePpm": 890522
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1040500,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-exact-edge",
+            "note": "10.00 EUR on R · 100 cents with a market of 10,000.00 EUR: p = 1000 and p · M = 1,000,000 · V exactly, so check 5 accepts.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 930000,
+            "targetMarketCents": 1000000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 929999,
+            "moneyMaxChancePpm": 929999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-one-cent-above",
+            "note": "The same round with a market one cent higher: check 5 refuses.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 930000,
+            "targetMarketCents": 1000001,
+            "stakeCents": 1000,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 929999,
+            "moneyMaxChancePpm": 929999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-past-a-long",
+            "note": "A prize of about 105 billion EUR alone on about 300 billion EUR at market: R · 100 · V passes a signed 64-bit integer at every rate, and at 95.00 % the exact chance is 333333 plus 1 / t, so floating point gives 333333 where the rule gives 333334.",
+            "game": "upgrade",
+            "stakedValueCents": 10526305035089,
+            "moneyCents": 0,
+            "targetValueCents": 29999999350003,
+            "targetMarketCents": 29999999350003,
+            "stakeCents": 10526305035089,
+            "verdict": "accepted",
+            "chancePpm": 326316,
+            "moneyMaxCents": 19473662056851,
+            "moneyMaxChancePpm": 930000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 376316,
+                "moneyCents": 1612888250284,
+                "chancePpm": 376316
+              },
+              {
+                "points": 10,
+                "wantedPpm": 426316,
+                "moneyCents": 3225791441144,
+                "chancePpm": 426316
+              },
+              {
+                "points": 25,
+                "wantedPpm": 576316,
+                "moneyCents": 8064501013725,
+                "chancePpm": 576316
+              }
+            ]
+          }
+        ],
+        "leastChance": {
+          "targetValueCents": 20000,
+          "targetMarketCents": 20202,
+          "leastStakeCents": 22,
+          "chancePpm": 1023,
+          "belowChancePpm": 977
+        }
+      },
+      {
+        "id": "rate-9500",
+        "note": "Every case at a casino rate of 9500 bps.",
+        "rateBps": 9500,
+        "rateInBounds": true,
+        "cases": [
+          {
+            "id": "example-1-ana",
+            "note": "Example 1: Ana stakes her 12.00 EUR win and adds 8.00 EUR on the jersey.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 2000,
+            "verdict": "accepted",
+            "chancePpm": 95000,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 949953,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 107000,
+                "moneyCents": 1053,
+                "chancePpm": 107018
+              },
+              {
+                "points": 10,
+                "wantedPpm": 157000,
+                "moneyCents": 2106,
+                "chancePpm": 157035
+              },
+              {
+                "points": 25,
+                "wantedPpm": 307000,
+                "moneyCents": 5264,
+                "chancePpm": 307040
+              }
+            ]
+          },
+          {
+            "id": "example-2-sneaker",
+            "note": "Example 2: a Moonshot of 10.00 EUR on the sneaker, which is in no box and counts at its market value.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 47500,
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 949953,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1053,
+                "chancePpm": 50018
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2106,
+                "chancePpm": 100035
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5264,
+                "chancePpm": 250040
+              }
+            ]
+          },
+          {
+            "id": "example-3-rounding-edge",
+            "note": "Example 3: 10.01 EUR on 9,500.01 EUR; 1001 ppm at 95.00 %, below the least chance at 93.00 %.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1001,
+            "targetValueCents": 950001,
+            "targetMarketCents": 959596,
+            "stakeCents": 1001,
+            "verdict": "accepted",
+            "chancePpm": 1001,
+            "moneyMaxCents": 950000,
+            "moneyMaxChancePpm": 950000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "example-4-below-least-chance",
+            "note": "Example 4: 0.10 EUR on the jersey, below the least chance.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 10,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 10,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 949953,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1053,
+                "chancePpm": 50018
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2106,
+                "chancePpm": 100035
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5264,
+                "chancePpm": 250040
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max",
+            "note": "The most money on Ana's win.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18799,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 949953,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 949953,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 107000,
+                "moneyCents": 1053,
+                "chancePpm": 107018
+              },
+              {
+                "points": 10,
+                "wantedPpm": 157000,
+                "moneyCents": 2106,
+                "chancePpm": 157035
+              },
+              {
+                "points": 25,
+                "wantedPpm": 307000,
+                "moneyCents": 5264,
+                "chancePpm": 307040
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max-plus-one",
+            "note": "One cent more reaches the jersey's value.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target",
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 949953,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 107000,
+                "moneyCents": 1053,
+                "chancePpm": 107018
+              },
+              {
+                "points": 10,
+                "wantedPpm": 157000,
+                "moneyCents": 2106,
+                "chancePpm": 157035
+              },
+              {
+                "points": 25,
+                "wantedPpm": 307000,
+                "moneyCents": 5264,
+                "chancePpm": 307040
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-twenty-percent",
+            "note": "Example 1: the money for a chance of 20.00 %.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 3011,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 4211,
+            "verdict": "accepted",
+            "chancePpm": 200023,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 949953,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 107000,
+                "moneyCents": 1053,
+                "chancePpm": 107018
+              },
+              {
+                "points": 10,
+                "wantedPpm": 157000,
+                "moneyCents": 2106,
+                "chancePpm": 157035
+              },
+              {
+                "points": 25,
+                "wantedPpm": 307000,
+                "moneyCents": 5264,
+                "chancePpm": 307040
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact",
+            "note": "10.00 EUR on a target of R · 100 cents: exactly 1000 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 950000,
+            "targetMarketCents": 950000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 949999,
+            "moneyMaxChancePpm": 949999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact-one-cent-less",
+            "note": "9.99 EUR on the same target: 999 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 999,
+            "targetValueCents": 950000,
+            "targetMarketCents": 950000,
+            "stakeCents": 999,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 949999,
+            "moneyMaxChancePpm": 949999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-missing",
+            "note": "No win and no money.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 0,
+            "verdict": "refused",
+            "word": "stake_missing",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 949953,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1053,
+                "chancePpm": 50018
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2106,
+                "chancePpm": 100035
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5264,
+                "chancePpm": 250040
+              }
+            ]
+          },
+          {
+            "id": "stake-not-below-target",
+            "note": "A win worth the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 20000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target"
+          },
+          {
+            "id": "big-target-money-cent-gained",
+            "note": "1,000.00 EUR on 100,000.00 EUR: one cent raises p by one.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 1,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100001,
+            "verdict": "accepted",
+            "chancePpm": 9501,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 950000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59500,
+                "moneyCents": 526306,
+                "chancePpm": 59500
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109500,
+                "moneyCents": 1052622,
+                "chancePpm": 109500
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259500,
+                "moneyCents": 2631569,
+                "chancePpm": 259500
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-cent-lost",
+            "note": "Two cents: the second buys nothing, at every rate.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 2,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100002,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 950000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59500,
+                "moneyCents": 526306,
+                "chancePpm": 59500
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109500,
+                "moneyCents": 1052622,
+                "chancePpm": 109500
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259500,
+                "moneyCents": 2631569,
+                "chancePpm": 259500
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max",
+            "note": "The most money on 1,000.00 EUR: the top chance comes before the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899990,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999990,
+            "verdict": "accepted",
+            "chancePpm": 950000,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 950000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59500,
+                "moneyCents": 526306,
+                "chancePpm": 59500
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109500,
+                "moneyCents": 1052622,
+                "chancePpm": 109500
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259500,
+                "moneyCents": 2631569,
+                "chancePpm": 259500
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max-plus-one",
+            "note": "One cent more is a lost cent, not the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899991,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999991,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 950000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59500,
+                "moneyCents": 526306,
+                "chancePpm": 59500
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109500,
+                "moneyCents": 1052622,
+                "chancePpm": 109500
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259500,
+                "moneyCents": 2631569,
+                "chancePpm": 259500
+              }
+            ]
+          },
+          {
+            "id": "control-refused-tripwire",
+            "note": "A target worth half its market: check 5, the tripwire.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 500,
+            "targetValueCents": 1000,
+            "targetMarketCents": 2000,
+            "stakeCents": 500,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 999,
+            "moneyMaxChancePpm": 949050,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 53,
+                "chancePpm": 50350
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 106,
+                "chancePpm": 100700
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 264,
+                "chancePpm": 250800
+              }
+            ]
+          },
+          {
+            "id": "money-cent-lost",
+            "note": "2.00 EUR held plus 1.09 EUR on 20,000.00 EUR: the last cent is lost.",
+            "game": "upgrade",
+            "stakedValueCents": 2000,
+            "moneyCents": 109,
+            "targetValueCents": 2000000,
+            "targetMarketCents": 2020200,
+            "stakeCents": 2109,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 1997998,
+            "moneyMaxChancePpm": 950000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50950,
+                "moneyCents": 105262,
+                "chancePpm": 50950
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100950,
+                "moneyCents": 210525,
+                "chancePpm": 100950
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250950,
+                "moneyCents": 526314,
+                "chancePpm": 250950
+              }
+            ]
+          },
+          {
+            "id": "prizes-alone-cent-not-lost",
+            "note": "Three prizes of 7.03 EUR at market and no cash on 20,000.00 EUR. At 95.00 % the last cent of the prizes buys nothing (1002 ppm either way), and check 4 applies to money only, so the round is accepted; at 93.00 % its chance is below the least chance, so it is refused.",
+            "game": "upgrade",
+            "stakedValueCents": 2109,
+            "moneyCents": 0,
+            "targetValueCents": 2000000,
+            "targetMarketCents": 2020200,
+            "stakeCents": 2109,
+            "verdict": "accepted",
+            "chancePpm": 1002,
+            "moneyMaxCents": 1997889,
+            "moneyMaxChancePpm": 950000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 51002,
+                "moneyCents": 105262,
+                "chancePpm": 51002
+              },
+              {
+                "points": 10,
+                "wantedPpm": 101002,
+                "moneyCents": 210525,
+                "chancePpm": 101002
+              },
+              {
+                "points": 25,
+                "wantedPpm": 251002,
+                "moneyCents": 526315,
+                "chancePpm": 251002
+              }
+            ]
+          },
+          {
+            "id": "example-7-three-prizes",
+            "note": "Example 7: three prizes worth 300.00 EUR at market and 400.00 EUR cash on the 2,000.00 EUR watch.",
+            "game": "upgrade",
+            "stakedValueCents": 30000,
+            "moneyCents": 40000,
+            "targetValueCents": 200000,
+            "targetMarketCents": 202020,
+            "stakeCents": 70000,
+            "verdict": "accepted",
+            "chancePpm": 332500,
+            "moneyMaxCents": 169999,
+            "moneyMaxChancePpm": 949996,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 192500,
+                "moneyCents": 10527,
+                "chancePpm": 192504
+              },
+              {
+                "points": 10,
+                "wantedPpm": 242500,
+                "moneyCents": 21053,
+                "chancePpm": 242502
+              },
+              {
+                "points": 25,
+                "wantedPpm": 392500,
+                "moneyCents": 52632,
+                "chancePpm": 392502
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-top",
+            "note": "Prizes worth 199.99 EUR alone on the jersey: no cent of money fits under the target, so the most money is 0 and every key is null.",
+            "game": "upgrade",
+            "stakedValueCents": 19999,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 949953,
+            "moneyMaxCents": 0,
+            "moneyMaxChancePpm": 949953,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 999953,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 10,
+                "wantedPpm": 1049953,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1199953,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-mixed-keys",
+            "note": "Prizes worth 170.00 EUR alone on the jersey: the first two keys fit, the third would need the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 17000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 17000,
+            "verdict": "accepted",
+            "chancePpm": 807500,
+            "moneyMaxCents": 2999,
+            "moneyMaxChancePpm": 949953,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 857500,
+                "moneyCents": 1053,
+                "chancePpm": 857518
+              },
+              {
+                "points": 10,
+                "wantedPpm": 907500,
+                "moneyCents": 2106,
+                "chancePpm": 907535
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1057500,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-exact-edge",
+            "note": "10.00 EUR on R · 100 cents with a market of 10,000.00 EUR: p = 1000 and p · M = 1,000,000 · V exactly, so check 5 accepts.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 950000,
+            "targetMarketCents": 1000000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 949999,
+            "moneyMaxChancePpm": 949999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-one-cent-above",
+            "note": "The same round with a market one cent higher: check 5 refuses.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 950000,
+            "targetMarketCents": 1000001,
+            "stakeCents": 1000,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 949999,
+            "moneyMaxChancePpm": 949999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-past-a-long",
+            "note": "A prize of about 105 billion EUR alone on about 300 billion EUR at market: R · 100 · V passes a signed 64-bit integer at every rate, and at 95.00 % the exact chance is 333333 plus 1 / t, so floating point gives 333333 where the rule gives 333334.",
+            "game": "upgrade",
+            "stakedValueCents": 10526305035089,
+            "moneyCents": 0,
+            "targetValueCents": 29999999350003,
+            "targetMarketCents": 29999999350003,
+            "stakeCents": 10526305035089,
+            "verdict": "accepted",
+            "chancePpm": 333334,
+            "moneyMaxCents": 19473662735968,
+            "moneyMaxChancePpm": 950000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 383334,
+                "moneyCents": 1578947334211,
+                "chancePpm": 383334
+              },
+              {
+                "points": 10,
+                "wantedPpm": 433334,
+                "moneyCents": 3157894668422,
+                "chancePpm": 433334
+              },
+              {
+                "points": 25,
+                "wantedPpm": 583334,
+                "moneyCents": 7894736671054,
+                "chancePpm": 583334
+              }
+            ]
+          }
+        ],
+        "leastChance": {
+          "targetValueCents": 20000,
+          "targetMarketCents": 20202,
+          "leastStakeCents": 22,
+          "chancePpm": 1045,
+          "belowChancePpm": 998
+        }
+      },
+      {
+        "id": "rate-9601",
+        "note": "Every case at a casino rate of 9601 bps.",
+        "rateBps": 9601,
+        "rateInBounds": true,
+        "cases": [
+          {
+            "id": "example-1-ana",
+            "note": "Example 1: Ana stakes her 12.00 EUR win and adds 8.00 EUR on the jersey.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 2000,
+            "verdict": "accepted",
+            "chancePpm": 96010,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 960052,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 107606,
+                "moneyCents": 1042,
+                "chancePpm": 107628
+              },
+              {
+                "points": 10,
+                "wantedPpm": 157606,
+                "moneyCents": 2084,
+                "chancePpm": 157649
+              },
+              {
+                "points": 25,
+                "wantedPpm": 307606,
+                "moneyCents": 5208,
+                "chancePpm": 307617
+              }
+            ]
+          },
+          {
+            "id": "example-2-sneaker",
+            "note": "Example 2: a Moonshot of 10.00 EUR on the sneaker, which is in no box and counts at its market value.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 48005,
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 960052,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1042,
+                "chancePpm": 50022
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2084,
+                "chancePpm": 100043
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5208,
+                "chancePpm": 250011
+              }
+            ]
+          },
+          {
+            "id": "example-3-rounding-edge",
+            "note": "Example 3: 10.01 EUR on 9,500.01 EUR; 1001 ppm at 95.00 %, below the least chance at 93.00 %.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1001,
+            "targetValueCents": 950001,
+            "targetMarketCents": 959596,
+            "stakeCents": 1001,
+            "verdict": "accepted",
+            "chancePpm": 1012,
+            "moneyMaxCents": 950000,
+            "moneyMaxChancePpm": 960099,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 49474,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 98948,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 247370,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "example-4-below-least-chance",
+            "note": "Example 4: 0.10 EUR on the jersey, below the least chance.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 10,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 10,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 960052,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1042,
+                "chancePpm": 50022
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2084,
+                "chancePpm": 100043
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5208,
+                "chancePpm": 250011
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max",
+            "note": "The most money on Ana's win.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18799,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 960052,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 960052,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 107606,
+                "moneyCents": 1042,
+                "chancePpm": 107628
+              },
+              {
+                "points": 10,
+                "wantedPpm": 157606,
+                "moneyCents": 2084,
+                "chancePpm": 157649
+              },
+              {
+                "points": 25,
+                "wantedPpm": 307606,
+                "moneyCents": 5208,
+                "chancePpm": 307617
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max-plus-one",
+            "note": "One cent more reaches the jersey's value.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target",
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 960052,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 107606,
+                "moneyCents": 1042,
+                "chancePpm": 107628
+              },
+              {
+                "points": 10,
+                "wantedPpm": 157606,
+                "moneyCents": 2084,
+                "chancePpm": 157649
+              },
+              {
+                "points": 25,
+                "wantedPpm": 307606,
+                "moneyCents": 5208,
+                "chancePpm": 307617
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-twenty-percent",
+            "note": "Example 1: the money for a chance of 20.00 %.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 2967,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 4167,
+            "verdict": "accepted",
+            "chancePpm": 200037,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 960052,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 107606,
+                "moneyCents": 1042,
+                "chancePpm": 107628
+              },
+              {
+                "points": 10,
+                "wantedPpm": 157606,
+                "moneyCents": 2084,
+                "chancePpm": 157649
+              },
+              {
+                "points": 25,
+                "wantedPpm": 307606,
+                "moneyCents": 5208,
+                "chancePpm": 307617
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact",
+            "note": "10.00 EUR on a target of R · 100 cents: exactly 1000 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 960100,
+            "targetMarketCents": 960100,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 960099,
+            "moneyMaxChancePpm": 960099,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact-one-cent-less",
+            "note": "9.99 EUR on the same target: 999 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 999,
+            "targetValueCents": 960100,
+            "targetMarketCents": 960100,
+            "stakeCents": 999,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 960099,
+            "moneyMaxChancePpm": 960099,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-missing",
+            "note": "No win and no money.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 0,
+            "verdict": "refused",
+            "word": "stake_missing",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 960052,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1042,
+                "chancePpm": 50022
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2084,
+                "chancePpm": 100043
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5208,
+                "chancePpm": 250011
+              }
+            ]
+          },
+          {
+            "id": "stake-not-below-target",
+            "note": "A win worth the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 20000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target"
+          },
+          {
+            "id": "big-target-money-cent-gained",
+            "note": "1,000.00 EUR on 100,000.00 EUR: one cent raises p by one.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 1,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100001,
+            "verdict": "accepted",
+            "chancePpm": 9602,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 960100,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59601,
+                "moneyCents": 520769,
+                "chancePpm": 59601
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109601,
+                "moneyCents": 1041548,
+                "chancePpm": 109601
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259601,
+                "moneyCents": 2603886,
+                "chancePpm": 259601
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-cent-lost",
+            "note": "Two cents: the second buys nothing, at every rate.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 2,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100002,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 960100,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59601,
+                "moneyCents": 520769,
+                "chancePpm": 59601
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109601,
+                "moneyCents": 1041548,
+                "chancePpm": 109601
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259601,
+                "moneyCents": 2603886,
+                "chancePpm": 259601
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max",
+            "note": "The most money on 1,000.00 EUR: the top chance comes before the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899990,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999990,
+            "verdict": "accepted",
+            "chancePpm": 960100,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 960100,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59601,
+                "moneyCents": 520769,
+                "chancePpm": 59601
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109601,
+                "moneyCents": 1041548,
+                "chancePpm": 109601
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259601,
+                "moneyCents": 2603886,
+                "chancePpm": 259601
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max-plus-one",
+            "note": "One cent more is a lost cent, not the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899991,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999991,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 960100,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59601,
+                "moneyCents": 520769,
+                "chancePpm": 59601
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109601,
+                "moneyCents": 1041548,
+                "chancePpm": 109601
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259601,
+                "moneyCents": 2603886,
+                "chancePpm": 259601
+              }
+            ]
+          },
+          {
+            "id": "control-refused-tripwire",
+            "note": "A target worth half its market: check 5, the tripwire.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 500,
+            "targetValueCents": 1000,
+            "targetMarketCents": 2000,
+            "stakeCents": 500,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 999,
+            "moneyMaxChancePpm": 959140,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 53,
+                "chancePpm": 50886
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 105,
+                "chancePpm": 100811
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 261,
+                "chancePpm": 250587
+              }
+            ]
+          },
+          {
+            "id": "prizes-alone-cent-not-lost",
+            "note": "Three prizes of 7.03 EUR at market and no cash on 20,000.00 EUR. At 95.00 % the last cent of the prizes buys nothing (1002 ppm either way), and check 4 applies to money only, so the round is accepted; at 93.00 % its chance is below the least chance, so it is refused.",
+            "game": "upgrade",
+            "stakedValueCents": 2109,
+            "moneyCents": 0,
+            "targetValueCents": 2000000,
+            "targetMarketCents": 2020200,
+            "stakeCents": 2109,
+            "verdict": "accepted",
+            "chancePpm": 1013,
+            "moneyMaxCents": 1997889,
+            "moneyMaxChancePpm": 960100,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 51013,
+                "moneyCents": 104155,
+                "chancePpm": 51013
+              },
+              {
+                "points": 10,
+                "wantedPpm": 101013,
+                "moneyCents": 208311,
+                "chancePpm": 101013
+              },
+              {
+                "points": 25,
+                "wantedPpm": 251013,
+                "moneyCents": 520779,
+                "chancePpm": 251013
+              }
+            ]
+          },
+          {
+            "id": "example-7-three-prizes",
+            "note": "Example 7: three prizes worth 300.00 EUR at market and 400.00 EUR cash on the 2,000.00 EUR watch.",
+            "game": "upgrade",
+            "stakedValueCents": 30000,
+            "moneyCents": 40000,
+            "targetValueCents": 200000,
+            "targetMarketCents": 202020,
+            "stakeCents": 70000,
+            "verdict": "accepted",
+            "chancePpm": 336035,
+            "moneyMaxCents": 169999,
+            "moneyMaxChancePpm": 960096,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 194015,
+                "moneyCents": 10416,
+                "chancePpm": 194018
+              },
+              {
+                "points": 10,
+                "wantedPpm": 244015,
+                "moneyCents": 20831,
+                "chancePpm": 244015
+              },
+              {
+                "points": 25,
+                "wantedPpm": 394015,
+                "moneyCents": 52078,
+                "chancePpm": 394016
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-top",
+            "note": "Prizes worth 199.99 EUR alone on the jersey: no cent of money fits under the target, so the most money is 0 and every key is null.",
+            "game": "upgrade",
+            "stakedValueCents": 19999,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 960052,
+            "moneyMaxCents": 0,
+            "moneyMaxChancePpm": 960052,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 1010052,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 10,
+                "wantedPpm": 1060052,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1210052,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-mixed-keys",
+            "note": "Prizes worth 170.00 EUR alone on the jersey: the first two keys fit, the third would need the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 17000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 17000,
+            "verdict": "accepted",
+            "chancePpm": 816085,
+            "moneyMaxCents": 2999,
+            "moneyMaxChancePpm": 960052,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 866085,
+                "moneyCents": 1042,
+                "chancePpm": 866107
+              },
+              {
+                "points": 10,
+                "wantedPpm": 916085,
+                "moneyCents": 2084,
+                "chancePpm": 916128
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1066085,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-exact-edge",
+            "note": "10.00 EUR on R · 100 cents with a market of 10,000.00 EUR: p = 1000 and p · M = 1,000,000 · V exactly, so check 5 accepts.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 960100,
+            "targetMarketCents": 1000000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 960099,
+            "moneyMaxChancePpm": 960099,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-one-cent-above",
+            "note": "The same round with a market one cent higher: check 5 refuses.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 960100,
+            "targetMarketCents": 1000001,
+            "stakeCents": 1000,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 960099,
+            "moneyMaxChancePpm": 960099,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-past-a-long",
+            "note": "A prize of about 105 billion EUR alone on about 300 billion EUR at market: R · 100 · V passes a signed 64-bit integer at every rate, and at 95.00 % the exact chance is 333333 plus 1 / t, so floating point gives 333333 where the rule gives 333334.",
+            "game": "upgrade",
+            "stakedValueCents": 10526305035089,
+            "moneyCents": 0,
+            "targetValueCents": 29999999350003,
+            "targetMarketCents": 29999999350003,
+            "stakeCents": 10526305035089,
+            "verdict": "accepted",
+            "chancePpm": 336877,
+            "moneyMaxCents": 19473663068170,
+            "moneyMaxChancePpm": 960100,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 386877,
+                "moneyCents": 1562310472183,
+                "chancePpm": 386877
+              },
+              {
+                "points": 10,
+                "wantedPpm": 436877,
+                "moneyCents": 3124647694869,
+                "chancePpm": 436877
+              },
+              {
+                "points": 25,
+                "wantedPpm": 586877,
+                "moneyCents": 7811659362925,
+                "chancePpm": 586877
+              }
+            ]
+          }
+        ],
+        "leastChance": {
+          "targetValueCents": 20000,
+          "targetMarketCents": 20202,
+          "leastStakeCents": 21,
+          "chancePpm": 1009,
+          "belowChancePpm": 961
+        }
+      },
+      {
+        "id": "rate-9700",
+        "note": "Every case at a casino rate of 9700 bps.",
+        "rateBps": 9700,
+        "rateInBounds": true,
+        "cases": [
+          {
+            "id": "example-1-ana",
+            "note": "Example 1: Ana stakes her 12.00 EUR win and adds 8.00 EUR on the jersey.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 2000,
+            "verdict": "accepted",
+            "chancePpm": 97000,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 969952,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 108200,
+                "moneyCents": 1031,
+                "chancePpm": 108204
+              },
+              {
+                "points": 10,
+                "wantedPpm": 158200,
+                "moneyCents": 2062,
+                "chancePpm": 158207
+              },
+              {
+                "points": 25,
+                "wantedPpm": 308200,
+                "moneyCents": 5155,
+                "chancePpm": 308218
+              }
+            ]
+          },
+          {
+            "id": "example-2-sneaker",
+            "note": "Example 2: a Moonshot of 10.00 EUR on the sneaker, which is in no box and counts at its market value.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 48500,
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 969952,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1031,
+                "chancePpm": 50004
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2062,
+                "chancePpm": 100007
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5155,
+                "chancePpm": 250018
+              }
+            ]
+          },
+          {
+            "id": "example-3-rounding-edge",
+            "note": "Example 3: 10.01 EUR on 9,500.01 EUR; 1001 ppm at 95.00 %, below the least chance at 93.00 %.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1001,
+            "targetValueCents": 950001,
+            "targetMarketCents": 959596,
+            "stakeCents": 1001,
+            "verdict": "accepted",
+            "chancePpm": 1023,
+            "moneyMaxCents": 950000,
+            "moneyMaxChancePpm": 969999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 48969,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 97938,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 244845,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "example-4-below-least-chance",
+            "note": "Example 4: 0.10 EUR on the jersey, below the least chance.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 10,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 10,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 969952,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1031,
+                "chancePpm": 50004
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2062,
+                "chancePpm": 100007
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5155,
+                "chancePpm": 250018
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max",
+            "note": "The most money on Ana's win.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18799,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 969952,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 969952,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 108200,
+                "moneyCents": 1031,
+                "chancePpm": 108204
+              },
+              {
+                "points": 10,
+                "wantedPpm": 158200,
+                "moneyCents": 2062,
+                "chancePpm": 158207
+              },
+              {
+                "points": 25,
+                "wantedPpm": 308200,
+                "moneyCents": 5155,
+                "chancePpm": 308218
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max-plus-one",
+            "note": "One cent more reaches the jersey's value.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target",
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 969952,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 108200,
+                "moneyCents": 1031,
+                "chancePpm": 108204
+              },
+              {
+                "points": 10,
+                "wantedPpm": 158200,
+                "moneyCents": 2062,
+                "chancePpm": 158207
+              },
+              {
+                "points": 25,
+                "wantedPpm": 308200,
+                "moneyCents": 5155,
+                "chancePpm": 308218
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-twenty-percent",
+            "note": "Example 1: the money for a chance of 20.00 %.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 2924,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 4124,
+            "verdict": "accepted",
+            "chancePpm": 200014,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 969952,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 108200,
+                "moneyCents": 1031,
+                "chancePpm": 108204
+              },
+              {
+                "points": 10,
+                "wantedPpm": 158200,
+                "moneyCents": 2062,
+                "chancePpm": 158207
+              },
+              {
+                "points": 25,
+                "wantedPpm": 308200,
+                "moneyCents": 5155,
+                "chancePpm": 308218
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact",
+            "note": "10.00 EUR on a target of R · 100 cents: exactly 1000 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 970000,
+            "targetMarketCents": 970000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 969999,
+            "moneyMaxChancePpm": 969999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact-one-cent-less",
+            "note": "9.99 EUR on the same target: 999 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 999,
+            "targetValueCents": 970000,
+            "targetMarketCents": 970000,
+            "stakeCents": 999,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 969999,
+            "moneyMaxChancePpm": 969999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-missing",
+            "note": "No win and no money.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 0,
+            "verdict": "refused",
+            "word": "stake_missing",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 969952,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1031,
+                "chancePpm": 50004
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2062,
+                "chancePpm": 100007
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5155,
+                "chancePpm": 250018
+              }
+            ]
+          },
+          {
+            "id": "stake-not-below-target",
+            "note": "A win worth the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 20000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target"
+          },
+          {
+            "id": "big-target-money-cent-gained",
+            "note": "1,000.00 EUR on 100,000.00 EUR: one cent raises p by one.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 1,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100001,
+            "verdict": "accepted",
+            "chancePpm": 9701,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 970000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59700,
+                "moneyCents": 515454,
+                "chancePpm": 59700
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109700,
+                "moneyCents": 1030918,
+                "chancePpm": 109700
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259700,
+                "moneyCents": 2577310,
+                "chancePpm": 259700
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-cent-lost",
+            "note": "Two cents: the second buys nothing, at every rate.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 2,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100002,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 970000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59700,
+                "moneyCents": 515454,
+                "chancePpm": 59700
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109700,
+                "moneyCents": 1030918,
+                "chancePpm": 109700
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259700,
+                "moneyCents": 2577310,
+                "chancePpm": 259700
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max",
+            "note": "The most money on 1,000.00 EUR: the top chance comes before the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899990,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999990,
+            "verdict": "accepted",
+            "chancePpm": 970000,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 970000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59700,
+                "moneyCents": 515454,
+                "chancePpm": 59700
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109700,
+                "moneyCents": 1030918,
+                "chancePpm": 109700
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259700,
+                "moneyCents": 2577310,
+                "chancePpm": 259700
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max-plus-one",
+            "note": "One cent more is a lost cent, not the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899991,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999991,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 970000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59700,
+                "moneyCents": 515454,
+                "chancePpm": 59700
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109700,
+                "moneyCents": 1030918,
+                "chancePpm": 109700
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259700,
+                "moneyCents": 2577310,
+                "chancePpm": 259700
+              }
+            ]
+          },
+          {
+            "id": "control-refused-tripwire",
+            "note": "A target worth half its market: check 5, the tripwire.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 500,
+            "targetValueCents": 1000,
+            "targetMarketCents": 2000,
+            "stakeCents": 500,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 999,
+            "moneyMaxChancePpm": 969030,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 52,
+                "chancePpm": 50440
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 104,
+                "chancePpm": 100880
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 258,
+                "chancePpm": 250260
+              }
+            ]
+          },
+          {
+            "id": "prizes-alone-cent-not-lost",
+            "note": "Three prizes of 7.03 EUR at market and no cash on 20,000.00 EUR. At 95.00 % the last cent of the prizes buys nothing (1002 ppm either way), and check 4 applies to money only, so the round is accepted; at 93.00 % its chance is below the least chance, so it is refused.",
+            "game": "upgrade",
+            "stakedValueCents": 2109,
+            "moneyCents": 0,
+            "targetValueCents": 2000000,
+            "targetMarketCents": 2020200,
+            "stakeCents": 2109,
+            "verdict": "accepted",
+            "chancePpm": 1023,
+            "moneyMaxCents": 1997889,
+            "moneyMaxChancePpm": 970000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 51023,
+                "moneyCents": 103092,
+                "chancePpm": 51023
+              },
+              {
+                "points": 10,
+                "wantedPpm": 101023,
+                "moneyCents": 206184,
+                "chancePpm": 101023
+              },
+              {
+                "points": 25,
+                "wantedPpm": 251023,
+                "moneyCents": 515463,
+                "chancePpm": 251023
+              }
+            ]
+          },
+          {
+            "id": "example-7-three-prizes",
+            "note": "Example 7: three prizes worth 300.00 EUR at market and 400.00 EUR cash on the 2,000.00 EUR watch.",
+            "game": "upgrade",
+            "stakedValueCents": 30000,
+            "moneyCents": 40000,
+            "targetValueCents": 200000,
+            "targetMarketCents": 202020,
+            "stakeCents": 70000,
+            "verdict": "accepted",
+            "chancePpm": 339500,
+            "moneyMaxCents": 169999,
+            "moneyMaxChancePpm": 969996,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 195500,
+                "moneyCents": 10310,
+                "chancePpm": 195504
+              },
+              {
+                "points": 10,
+                "wantedPpm": 245500,
+                "moneyCents": 20619,
+                "chancePpm": 245503
+              },
+              {
+                "points": 25,
+                "wantedPpm": 395500,
+                "moneyCents": 51547,
+                "chancePpm": 395503
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-top",
+            "note": "Prizes worth 199.99 EUR alone on the jersey: no cent of money fits under the target, so the most money is 0 and every key is null.",
+            "game": "upgrade",
+            "stakedValueCents": 19999,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 969952,
+            "moneyMaxCents": 0,
+            "moneyMaxChancePpm": 969952,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 1019952,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 10,
+                "wantedPpm": 1069952,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1219952,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-mixed-keys",
+            "note": "Prizes worth 170.00 EUR alone on the jersey: the first two keys fit, the third would need the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 17000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 17000,
+            "verdict": "accepted",
+            "chancePpm": 824500,
+            "moneyMaxCents": 2999,
+            "moneyMaxChancePpm": 969952,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 874500,
+                "moneyCents": 1031,
+                "chancePpm": 874504
+              },
+              {
+                "points": 10,
+                "wantedPpm": 924500,
+                "moneyCents": 2062,
+                "chancePpm": 924507
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1074500,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-exact-edge",
+            "note": "10.00 EUR on R · 100 cents with a market of 10,000.00 EUR: p = 1000 and p · M = 1,000,000 · V exactly, so check 5 accepts.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 970000,
+            "targetMarketCents": 1000000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 969999,
+            "moneyMaxChancePpm": 969999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-one-cent-above",
+            "note": "The same round with a market one cent higher: check 5 refuses.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 970000,
+            "targetMarketCents": 1000001,
+            "stakeCents": 1000,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 969999,
+            "moneyMaxChancePpm": 969999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-past-a-long",
+            "note": "A prize of about 105 billion EUR alone on about 300 billion EUR at market: R · 100 · V passes a signed 64-bit integer at every rate, and at 95.00 % the exact chance is 333333 plus 1 / t, so floating point gives 333333 where the rule gives 333334.",
+            "game": "upgrade",
+            "stakedValueCents": 10526305035089,
+            "moneyCents": 0,
+            "targetValueCents": 29999999350003,
+            "targetMarketCents": 29999999350003,
+            "stakeCents": 10526305035089,
+            "verdict": "accepted",
+            "chancePpm": 340351,
+            "moneyMaxCents": 19473663387080,
+            "moneyMaxChancePpm": 970000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 390351,
+                "moneyCents": 1546375115709,
+                "chancePpm": 390351
+              },
+              {
+                "points": 10,
+                "wantedPpm": 440351,
+                "moneyCents": 3092766834781,
+                "chancePpm": 440351
+              },
+              {
+                "points": 25,
+                "wantedPpm": 590351,
+                "moneyCents": 7731941991998,
+                "chancePpm": 590351
+              }
+            ]
+          }
+        ],
+        "leastChance": {
+          "targetValueCents": 20000,
+          "targetMarketCents": 20202,
+          "leastStakeCents": 21,
+          "chancePpm": 1019,
+          "belowChancePpm": 970
+        }
+      },
+      {
+        "id": "rate-9890",
+        "note": "Every case at a casino rate of 9890 bps.",
+        "rateBps": 9890,
+        "rateInBounds": true,
+        "cases": [
+          {
+            "id": "example-1-ana",
+            "note": "Example 1: Ana stakes her 12.00 EUR win and adds 8.00 EUR on the jersey.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 2000,
+            "verdict": "accepted",
+            "chancePpm": 98900,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 988951,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 109340,
+                "moneyCents": 1012,
+                "chancePpm": 109384
+              },
+              {
+                "points": 10,
+                "wantedPpm": 159340,
+                "moneyCents": 2023,
+                "chancePpm": 159378
+              },
+              {
+                "points": 25,
+                "wantedPpm": 309340,
+                "moneyCents": 5056,
+                "chancePpm": 309360
+              }
+            ]
+          },
+          {
+            "id": "example-2-sneaker",
+            "note": "Example 2: a Moonshot of 10.00 EUR on the sneaker, which is in no box and counts at its market value.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 49450,
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 988951,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1012,
+                "chancePpm": 50044
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2023,
+                "chancePpm": 100038
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5056,
+                "chancePpm": 250020
+              }
+            ]
+          },
+          {
+            "id": "example-3-rounding-edge",
+            "note": "Example 3: 10.01 EUR on 9,500.01 EUR; 1001 ppm at 95.00 %, below the least chance at 93.00 %.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1001,
+            "targetValueCents": 950001,
+            "targetMarketCents": 959596,
+            "stakeCents": 1001,
+            "verdict": "accepted",
+            "chancePpm": 1043,
+            "moneyMaxCents": 950000,
+            "moneyMaxChancePpm": 988999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 48028,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 96056,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 240141,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "example-4-below-least-chance",
+            "note": "Example 4: 0.10 EUR on the jersey, below the least chance.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 10,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 10,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 988951,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1012,
+                "chancePpm": 50044
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2023,
+                "chancePpm": 100038
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5056,
+                "chancePpm": 250020
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max",
+            "note": "The most money on Ana's win.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18799,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 988951,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 988951,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 109340,
+                "moneyCents": 1012,
+                "chancePpm": 109384
+              },
+              {
+                "points": 10,
+                "wantedPpm": 159340,
+                "moneyCents": 2023,
+                "chancePpm": 159378
+              },
+              {
+                "points": 25,
+                "wantedPpm": 309340,
+                "moneyCents": 5056,
+                "chancePpm": 309360
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-money-max-plus-one",
+            "note": "One cent more reaches the jersey's value.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 18800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target",
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 988951,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 109340,
+                "moneyCents": 1012,
+                "chancePpm": 109384
+              },
+              {
+                "points": 10,
+                "wantedPpm": 159340,
+                "moneyCents": 2023,
+                "chancePpm": 159378
+              },
+              {
+                "points": 25,
+                "wantedPpm": 309340,
+                "moneyCents": 5056,
+                "chancePpm": 309360
+              }
+            ]
+          },
+          {
+            "id": "example-1-ana-twenty-percent",
+            "note": "Example 1: the money for a chance of 20.00 %.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 2845,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 4045,
+            "verdict": "accepted",
+            "chancePpm": 200026,
+            "moneyMaxCents": 18799,
+            "moneyMaxChancePpm": 988951,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 109340,
+                "moneyCents": 1012,
+                "chancePpm": 109384
+              },
+              {
+                "points": 10,
+                "wantedPpm": 159340,
+                "moneyCents": 2023,
+                "chancePpm": 159378
+              },
+              {
+                "points": 25,
+                "wantedPpm": 309340,
+                "moneyCents": 5056,
+                "chancePpm": 309360
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact",
+            "note": "10.00 EUR on a target of R · 100 cents: exactly 1000 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 989000,
+            "targetMarketCents": 989000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 988999,
+            "moneyMaxChancePpm": 988999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "least-chance-exact-one-cent-less",
+            "note": "9.99 EUR on the same target: 999 ppm.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 999,
+            "targetValueCents": 989000,
+            "targetMarketCents": 989000,
+            "stakeCents": 999,
+            "verdict": "refused",
+            "word": "chance_too_low",
+            "moneyMaxCents": 988999,
+            "moneyMaxChancePpm": 988999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-missing",
+            "note": "No win and no money.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 0,
+            "verdict": "refused",
+            "word": "stake_missing",
+            "moneyMaxCents": 19999,
+            "moneyMaxChancePpm": 988951,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 1012,
+                "chancePpm": 50044
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 2023,
+                "chancePpm": 100038
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 5056,
+                "chancePpm": 250020
+              }
+            ]
+          },
+          {
+            "id": "stake-not-below-target",
+            "note": "A win worth the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 20000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 20000,
+            "verdict": "refused",
+            "word": "stake_not_below_target"
+          },
+          {
+            "id": "big-target-money-cent-gained",
+            "note": "1,000.00 EUR on 100,000.00 EUR: one cent raises p by one.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 1,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100001,
+            "verdict": "accepted",
+            "chancePpm": 9891,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 989000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59890,
+                "moneyCents": 505552,
+                "chancePpm": 59890
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109890,
+                "moneyCents": 1011113,
+                "chancePpm": 109890
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259890,
+                "moneyCents": 2527796,
+                "chancePpm": 259890
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-cent-lost",
+            "note": "Two cents: the second buys nothing, at every rate.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 2,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 100002,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 989000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59890,
+                "moneyCents": 505552,
+                "chancePpm": 59890
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109890,
+                "moneyCents": 1011113,
+                "chancePpm": 109890
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259890,
+                "moneyCents": 2527796,
+                "chancePpm": 259890
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max",
+            "note": "The most money on 1,000.00 EUR: the top chance comes before the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899990,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999990,
+            "verdict": "accepted",
+            "chancePpm": 989000,
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 989000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59890,
+                "moneyCents": 505552,
+                "chancePpm": 59890
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109890,
+                "moneyCents": 1011113,
+                "chancePpm": 109890
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259890,
+                "moneyCents": 2527796,
+                "chancePpm": 259890
+              }
+            ]
+          },
+          {
+            "id": "big-target-money-max-plus-one",
+            "note": "One cent more is a lost cent, not the target.",
+            "game": "upgrade",
+            "stakedValueCents": 100000,
+            "moneyCents": 9899991,
+            "targetValueCents": 10000000,
+            "targetMarketCents": 10000000,
+            "stakeCents": 9999991,
+            "verdict": "refused",
+            "word": "money_cent_lost",
+            "moneyMaxCents": 9899990,
+            "moneyMaxChancePpm": 989000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 59890,
+                "moneyCents": 505552,
+                "chancePpm": 59890
+              },
+              {
+                "points": 10,
+                "wantedPpm": 109890,
+                "moneyCents": 1011113,
+                "chancePpm": 109890
+              },
+              {
+                "points": 25,
+                "wantedPpm": 259890,
+                "moneyCents": 2527796,
+                "chancePpm": 259890
+              }
+            ]
+          },
+          {
+            "id": "control-refused-tripwire",
+            "note": "A target worth half its market: check 5, the tripwire.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 500,
+            "targetValueCents": 1000,
+            "targetMarketCents": 2000,
+            "stakeCents": 500,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 999,
+            "moneyMaxChancePpm": 988011,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 51,
+                "chancePpm": 50439
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 102,
+                "chancePpm": 100878
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 253,
+                "chancePpm": 250217
+              }
+            ]
+          },
+          {
+            "id": "prizes-alone-cent-not-lost",
+            "note": "Three prizes of 7.03 EUR at market and no cash on 20,000.00 EUR. At 95.00 % the last cent of the prizes buys nothing (1002 ppm either way), and check 4 applies to money only, so the round is accepted; at 93.00 % its chance is below the least chance, so it is refused.",
+            "game": "upgrade",
+            "stakedValueCents": 2109,
+            "moneyCents": 0,
+            "targetValueCents": 2000000,
+            "targetMarketCents": 2020200,
+            "stakeCents": 2109,
+            "verdict": "accepted",
+            "chancePpm": 1043,
+            "moneyMaxCents": 1997889,
+            "moneyMaxChancePpm": 989000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 51043,
+                "moneyCents": 101111,
+                "chancePpm": 51043
+              },
+              {
+                "points": 10,
+                "wantedPpm": 101043,
+                "moneyCents": 202223,
+                "chancePpm": 101043
+              },
+              {
+                "points": 25,
+                "wantedPpm": 251043,
+                "moneyCents": 505560,
+                "chancePpm": 251043
+              }
+            ]
+          },
+          {
+            "id": "example-7-three-prizes",
+            "note": "Example 7: three prizes worth 300.00 EUR at market and 400.00 EUR cash on the 2,000.00 EUR watch.",
+            "game": "upgrade",
+            "stakedValueCents": 30000,
+            "moneyCents": 40000,
+            "targetValueCents": 200000,
+            "targetMarketCents": 202020,
+            "stakeCents": 70000,
+            "verdict": "accepted",
+            "chancePpm": 346150,
+            "moneyMaxCents": 169999,
+            "moneyMaxChancePpm": 988996,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 198350,
+                "moneyCents": 10112,
+                "chancePpm": 198354
+              },
+              {
+                "points": 10,
+                "wantedPpm": 248350,
+                "moneyCents": 20223,
+                "chancePpm": 248353
+              },
+              {
+                "points": 25,
+                "wantedPpm": 398350,
+                "moneyCents": 50556,
+                "chancePpm": 398350
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-top",
+            "note": "Prizes worth 199.99 EUR alone on the jersey: no cent of money fits under the target, so the most money is 0 and every key is null.",
+            "game": "upgrade",
+            "stakedValueCents": 19999,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 19999,
+            "verdict": "accepted",
+            "chancePpm": 988951,
+            "moneyMaxCents": 0,
+            "moneyMaxChancePpm": 988951,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 1038951,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 10,
+                "wantedPpm": 1088951,
+                "moneyCents": null,
+                "chancePpm": null
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1238951,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "prize-alone-mixed-keys",
+            "note": "Prizes worth 170.00 EUR alone on the jersey: the first two keys fit, the third would need the target itself.",
+            "game": "upgrade",
+            "stakedValueCents": 17000,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 17000,
+            "verdict": "accepted",
+            "chancePpm": 840650,
+            "moneyMaxCents": 2999,
+            "moneyMaxChancePpm": 988951,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 890650,
+                "moneyCents": 1012,
+                "chancePpm": 890694
+              },
+              {
+                "points": 10,
+                "wantedPpm": 940650,
+                "moneyCents": 2023,
+                "chancePpm": 940688
+              },
+              {
+                "points": 25,
+                "wantedPpm": 1090650,
+                "moneyCents": null,
+                "chancePpm": null
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-exact-edge",
+            "note": "10.00 EUR on R · 100 cents with a market of 10,000.00 EUR: p = 1000 and p · M = 1,000,000 · V exactly, so check 5 accepts.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 989000,
+            "targetMarketCents": 1000000,
+            "stakeCents": 1000,
+            "verdict": "accepted",
+            "chancePpm": 1000,
+            "moneyMaxCents": 988999,
+            "moneyMaxChancePpm": 988999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "control-tripwire-one-cent-above",
+            "note": "The same round with a market one cent higher: check 5 refuses.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 989000,
+            "targetMarketCents": 1000001,
+            "stakeCents": 1000,
+            "verdict": "refused",
+            "word": "control_refused",
+            "moneyMaxCents": 988999,
+            "moneyMaxChancePpm": 988999,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 50000,
+                "moneyCents": 50000,
+                "chancePpm": 50000
+              },
+              {
+                "points": 10,
+                "wantedPpm": 100000,
+                "moneyCents": 100000,
+                "chancePpm": 100000
+              },
+              {
+                "points": 25,
+                "wantedPpm": 250000,
+                "moneyCents": 250000,
+                "chancePpm": 250000
+              }
+            ]
+          },
+          {
+            "id": "stake-past-a-long",
+            "note": "A prize of about 105 billion EUR alone on about 300 billion EUR at market: R · 100 · V passes a signed 64-bit integer at every rate, and at 95.00 % the exact chance is 333333 plus 1 / t, so floating point gives 333333 where the rule gives 333334.",
+            "game": "upgrade",
+            "stakedValueCents": 10526305035089,
+            "moneyCents": 0,
+            "targetValueCents": 29999999350003,
+            "targetMarketCents": 29999999350003,
+            "stakeCents": 10526305035089,
+            "verdict": "accepted",
+            "chancePpm": 347018,
+            "moneyMaxCents": 19473663981245,
+            "moneyMaxChancePpm": 989000,
+            "keys": [
+              {
+                "points": 5,
+                "wantedPpm": 397018,
+                "moneyCents": 1516677514902,
+                "chancePpm": 397018
+              },
+              {
+                "points": 10,
+                "wantedPpm": 447018,
+                "moneyCents": 3033361000746,
+                "chancePpm": 447018
+              },
+              {
+                "points": 25,
+                "wantedPpm": 597018,
+                "moneyCents": 7583411458279,
+                "chancePpm": 597018
+              }
+            ]
+          }
+        ],
+        "leastChance": {
+          "targetValueCents": 20000,
+          "targetMarketCents": 20202,
+          "leastStakeCents": 21,
+          "chancePpm": 1039,
+          "belowChancePpm": 989
+        }
+      },
+      {
+        "id": "rate-9299",
+        "note": "A rate out of bounds: every round is refused rate_out_of_bounds, before any other check.",
+        "rateBps": 9299,
+        "rateInBounds": false,
+        "cases": [
+          {
+            "id": "example-1-ana",
+            "note": "Example 1: Ana stakes her 12.00 EUR win and adds 8.00 EUR on the jersey.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 2000,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          },
+          {
+            "id": "example-2-sneaker",
+            "note": "Example 2: a Moonshot of 10.00 EUR on the sneaker, which is in no box and counts at its market value.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 1000,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          },
+          {
+            "id": "example-3-rounding-edge",
+            "note": "Example 3: 10.01 EUR on 9,500.01 EUR; 1001 ppm at 95.00 %, below the least chance at 93.00 %.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1001,
+            "targetValueCents": 950001,
+            "targetMarketCents": 959596,
+            "stakeCents": 1001,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          },
+          {
+            "id": "example-4-below-least-chance",
+            "note": "Example 4: 0.10 EUR on the jersey, below the least chance.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 10,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 10,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          },
+          {
+            "id": "rate-before-stake",
+            "note": "No stake at all: the rate is checked first.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 0,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          }
+        ]
+      },
+      {
+        "id": "rate-9891",
+        "note": "A rate out of bounds: every round is refused rate_out_of_bounds, before any other check.",
+        "rateBps": 9891,
+        "rateInBounds": false,
+        "cases": [
+          {
+            "id": "example-1-ana",
+            "note": "Example 1: Ana stakes her 12.00 EUR win and adds 8.00 EUR on the jersey.",
+            "game": "upgrade",
+            "stakedValueCents": 1200,
+            "moneyCents": 800,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 2000,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          },
+          {
+            "id": "example-2-sneaker",
+            "note": "Example 2: a Moonshot of 10.00 EUR on the sneaker, which is in no box and counts at its market value.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1000,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20000,
+            "stakeCents": 1000,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          },
+          {
+            "id": "example-3-rounding-edge",
+            "note": "Example 3: 10.01 EUR on 9,500.01 EUR; 1001 ppm at 95.00 %, below the least chance at 93.00 %.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 1001,
+            "targetValueCents": 950001,
+            "targetMarketCents": 959596,
+            "stakeCents": 1001,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          },
+          {
+            "id": "example-4-below-least-chance",
+            "note": "Example 4: 0.10 EUR on the jersey, below the least chance.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 10,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 10,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          },
+          {
+            "id": "rate-before-stake",
+            "note": "No stake at all: the rate is checked first.",
+            "game": "moonshot",
+            "stakedValueCents": 0,
+            "moneyCents": 0,
+            "targetValueCents": 20000,
+            "targetMarketCents": 20202,
+            "stakeCents": 0,
+            "verdict": "refused",
+            "word": "rate_out_of_bounds"
+          }
+        ]
+      }
+    ],
+    "publishItems": [
+      {
+        "id": "jersey-in-box",
+        "note": "The jersey in a live box, at its own 99 % value: published.",
+        "marketValueCents": 20202,
+        "valueCents": 20000,
+        "valueBasis": "own",
+        "refusal": null
+      },
+      {
+        "id": "sneaker-in-no-box",
+        "note": "The sneaker in no box, at its market value: published.",
+        "marketValueCents": 20000,
+        "valueCents": 20000,
+        "valueBasis": "market",
+        "refusal": null
+      },
+      {
+        "id": "item-at-98.99",
+        "note": "100.00 EUR at 98.99 %: under the claim control at 9890.",
+        "marketValueCents": 10000,
+        "valueCents": 9899,
+        "valueBasis": "own",
+        "refusal": "claim_control"
+      },
+      {
+        "id": "watch-by-hand-at-95",
+        "note": "Contract §1's watch, priced by hand at 95 %: in no snapshot.",
+        "marketValueCents": 100000,
+        "valueCents": 95000,
+        "valueBasis": "own",
+        "refusal": "claim_control"
+      },
+      {
+        "id": "zero-value",
+        "note": "A value of 0.",
+        "marketValueCents": 10000,
+        "valueCents": 0,
+        "valueBasis": "own",
+        "refusal": "buy_back_not_positive"
+      },
+      {
+        "id": "above-market",
+        "note": "A value one cent above its market.",
+        "marketValueCents": 10000,
+        "valueCents": 10001,
+        "valueBasis": "own",
+        "refusal": "buy_back_above_market"
+      },
+      {
+        "id": "market-basis-below",
+        "note": "A market item whose value is under its market: the publisher named the wrong basis.",
+        "marketValueCents": 10000,
+        "valueCents": 9990,
+        "valueBasis": "market",
+        "refusal": "market_basis_mismatch"
+      },
+      {
+        "id": "claim-control-exact-edge",
+        "note": "989 / 999, the exact edge of the claim control: equal, so published.",
+        "marketValueCents": 999,
+        "valueCents": 989,
+        "valueBasis": "own",
+        "refusal": null
+      },
+      {
+        "id": "claim-control-edge-one-cent-less",
+        "note": "988 / 999: one cent under the edge.",
+        "marketValueCents": 999,
+        "valueCents": 988,
+        "valueBasis": "own",
+        "refusal": "claim_control"
+      },
+      {
+        "id": "order-above-market-before-basis",
+        "note": "A market item above its market: also the wrong basis, but buy_back_above_market comes first.",
+        "marketValueCents": 10000,
+        "valueCents": 10001,
+        "valueBasis": "market",
+        "refusal": "buy_back_above_market"
+      },
+      {
+        "id": "order-basis-before-claim-control",
+        "note": "A market item at 90 % of its market: also under the claim control, but market_basis_mismatch comes first.",
+        "marketValueCents": 10000,
+        "valueCents": 9000,
+        "valueBasis": "market",
+        "refusal": "market_basis_mismatch"
+      }
+    ]
   }
 }

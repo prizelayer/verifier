@@ -1,0 +1,17 @@
+KAN-2058 PR-V planted bug C10: The round's control reads the target's value instead of its market value.
+Killer: test/vectors.test.ts "control-refused-tripwire" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..1abaa6c 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2712,7 +2712,7 @@ export function catalogueDecide(facts: CatalogueRoundFacts): CatalogueVerdict {
+   if (facts.moneyCents > 0n && p <= catalogueRawChance(rate, v - 1n, t)) {
+     return { verdict: 'refused', word: 'money_cent_lost' };
+   }
+-  if (p * facts.targetMarketCents > BigInt(PPM_TOTAL) * v) return { verdict: 'refused', word: 'control_refused' };
++  if (p * facts.targetValueCents > BigInt(PPM_TOTAL) * v) return { verdict: 'refused', word: 'control_refused' };
+   return { verdict: 'accepted', chancePpm: Number(p) };
+ }
+ 

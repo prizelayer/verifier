@@ -1,0 +1,17 @@
+KAN-2058 PR-V planted bug C6: A stake equal to the target is not refused.
+Killer: test/vectors.test.ts "example-1-ana-money-max-plus-one" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..fcd7240 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2706,7 +2706,7 @@ export function catalogueDecide(facts: CatalogueRoundFacts): CatalogueVerdict {
+   const v = facts.stakedValueCents + facts.moneyCents;
+   if (!catalogueRateInBounds(rate)) return { verdict: 'refused', word: 'rate_out_of_bounds' };
+   if (v <= 0n) return { verdict: 'refused', word: 'stake_missing' };
+-  if (v >= t) return { verdict: 'refused', word: 'stake_not_below_target' };
++  if (v > t) return { verdict: 'refused', word: 'stake_not_below_target' };
+   const p = catalogueRawChance(rate, v, t);
+   if (p < BigInt(CATALOGUE_MIN_CHANCE_PPM)) return { verdict: 'refused', word: 'chance_too_low' };
+   if (facts.moneyCents > 0n && p <= catalogueRawChance(rate, v - 1n, t)) {

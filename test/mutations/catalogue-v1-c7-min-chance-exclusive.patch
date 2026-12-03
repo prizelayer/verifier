@@ -1,0 +1,17 @@
+KAN-2058 PR-V planted bug C7: A chance of exactly the least chance is refused.
+Killer: test/vectors.test.ts "least-chance-exact" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..a8dce13 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2708,7 +2708,7 @@ export function catalogueDecide(facts: CatalogueRoundFacts): CatalogueVerdict {
+   if (v <= 0n) return { verdict: 'refused', word: 'stake_missing' };
+   if (v >= t) return { verdict: 'refused', word: 'stake_not_below_target' };
+   const p = catalogueRawChance(rate, v, t);
+-  if (p < BigInt(CATALOGUE_MIN_CHANCE_PPM)) return { verdict: 'refused', word: 'chance_too_low' };
++  if (p <= BigInt(CATALOGUE_MIN_CHANCE_PPM)) return { verdict: 'refused', word: 'chance_too_low' };
+   if (facts.moneyCents > 0n && p <= catalogueRawChance(rate, v - 1n, t)) {
+     return { verdict: 'refused', word: 'money_cent_lost' };
+   }

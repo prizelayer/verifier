@@ -1,0 +1,18 @@
+KAN-2058 PR-V planted bug P1: The market basis is checked before the value above market.
+Killer: test/vectors.test.ts "order-above-market-before-basis" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..9cdb49f 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2786,8 +2786,8 @@ export function cataloguePublishRefusal(item: CatalogueItemValues): CataloguePub
+   }
+   const least = BigInt(CATALOGUE_MIN_CHANCE_PPM);
+   if (t <= 0n) return 'buy_back_not_positive';
+-  if (t > m) return 'buy_back_above_market';
+   if (item.valueBasis === 'market' && t !== m) return 'market_basis_mismatch';
++  if (t > m) return 'buy_back_above_market';
+   if (BigInt(CATALOGUE_CONTROL_RATE_BPS) * m * least > 10_000n * t * (least - 1n)) return 'claim_control';
+   return null;
+ }

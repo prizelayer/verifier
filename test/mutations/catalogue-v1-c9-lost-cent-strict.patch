@@ -1,0 +1,17 @@
+KAN-2058 PR-V planted bug C9: The lost cent is compared with < instead of <=, so it never fires.
+Killer: test/vectors.test.ts "big-target-money-cent-lost" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..f45c532 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2709,7 +2709,7 @@ export function catalogueDecide(facts: CatalogueRoundFacts): CatalogueVerdict {
+   if (v >= t) return { verdict: 'refused', word: 'stake_not_below_target' };
+   const p = catalogueRawChance(rate, v, t);
+   if (p < BigInt(CATALOGUE_MIN_CHANCE_PPM)) return { verdict: 'refused', word: 'chance_too_low' };
+-  if (facts.moneyCents > 0n && p <= catalogueRawChance(rate, v - 1n, t)) {
++  if (facts.moneyCents > 0n && p < catalogueRawChance(rate, v - 1n, t)) {
+     return { verdict: 'refused', word: 'money_cent_lost' };
+   }
+   if (p * facts.targetMarketCents > BigInt(PPM_TOTAL) * v) return { verdict: 'refused', word: 'control_refused' };
