@@ -1,0 +1,18 @@
+KAN-2058 PR-V planted bug C2: The chance is computed in floating point, not in exact integers.
+Killer: test/vectors.test.ts "stake-past-a-long" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..fe0416e 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2659,8 +2659,7 @@ const CATALOGUE_PPM_PER_BPS = /* @__PURE__ */ BigInt(PPM_TOTAL / 10_000);
+  * and the lost-cent check reads p(V − 1), where V − 1 may be 0 and p(0) is 0.
+  */
+ function catalogueRawChance(rateBps: number, stakeCents: bigint, targetCents: bigint): bigint {
+-  const exact = BigInt(rateBps) * CATALOGUE_PPM_PER_BPS * stakeCents;
+-  return (exact + targetCents - 1n) / targetCents;
++  return BigInt(Math.ceil((rateBps * 100 * Number(stakeCents)) / Number(targetCents)));
+ }
+ 
+ /**

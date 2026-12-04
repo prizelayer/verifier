@@ -1,0 +1,17 @@
+KAN-2058 PR-V planted bug C12: The money limit does not subtract the value already staked.
+Killer: test/vectors.test.ts "example-1-ana" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..dda4c3e 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2728,7 +2728,7 @@ export function catalogueMoneyMaxCents(rateBps: number, heldCents: bigint, targe
+   requireCents(targetCents, "a target's value");
+   if (heldCents >= targetCents - 1n) return 0n;
+   const top = catalogueRawChance(rateBps, targetCents - 1n, targetCents);
+-  const most = catalogueLeastStake(rateBps, targetCents, top) - heldCents;
++  const most = catalogueLeastStake(rateBps, targetCents, top);
+   return most > 0n ? most : 0n;
+ }
+ 

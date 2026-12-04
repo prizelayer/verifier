@@ -1,0 +1,21 @@
+KAN-2058 PR-V planted bug C16: Control U on the round is checked before the least chance and the lost cent.
+Killer: test/vectors.test.ts "the lost cent before control: 10.60 EUR on 10 000.00 EUR at a 20 000.00 EUR market, p(1060) = p(1059)" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 0767be0..ffd9312 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2709,11 +2709,11 @@ export function catalogueDecide(facts: CatalogueRoundFacts): CatalogueVerdict {
+   if (v <= 0n) return { verdict: 'refused', word: 'stake_missing' };
+   if (v >= t) return { verdict: 'refused', word: 'stake_not_below_target' };
+   const p = catalogueRawChance(rate, v, t);
++  if (p * facts.targetMarketCents > BigInt(PPM_TOTAL) * v) return { verdict: 'refused', word: 'control_refused' };
+   if (p < BigInt(CATALOGUE_MIN_CHANCE_PPM)) return { verdict: 'refused', word: 'chance_too_low' };
+   if (facts.moneyCents > 0n && p <= catalogueRawChance(rate, v - 1n, t)) {
+     return { verdict: 'refused', word: 'money_cent_lost' };
+   }
+-  if (p * facts.targetMarketCents > BigInt(PPM_TOTAL) * v) return { verdict: 'refused', word: 'control_refused' };
+   return { verdict: 'accepted', chancePpm: Number(p) };
+ }
+ 

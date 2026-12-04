@@ -3,13 +3,13 @@ Killer: test/vectors.test.ts "the completeness check fails closed (KAN-1569 plan
 Refs: KAN-1569 plan v1.1 section 4
 
 diff --git a/test/vectors.test.ts b/test/vectors.test.ts
-index ed5f23e..79f0cd2 100644
+index 041bab3..5f7fffa 100644
 --- a/test/vectors.test.ts
 +++ b/test/vectors.test.ts
-@@ -1977,6 +1977,7 @@ function expectedVectorIds(fixture: Record<string, unknown>): string[] {
-       const families = (body as { families?: AnyFamily[] }).families;
-       if (families !== undefined) {
-         return families.flatMap((f) => {
+@@ -2249,6 +2249,7 @@ function expectedVectorIds(fixture: Record<string, unknown>): string[] {
+           (item) => `${section}/item/${item.id}`,
+         );
+         return [...items, ...families.flatMap((f) => {
 +          if (f.queries === undefined) return [];
            const where = `${section}/${f.id}`;
            for (const [key, value] of Object.entries(f)) {

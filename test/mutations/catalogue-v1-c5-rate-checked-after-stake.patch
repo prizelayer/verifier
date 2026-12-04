@@ -1,0 +1,18 @@
+KAN-2058 PR-V planted bug C5: The rate is checked after the missing stake, so the word of a round with neither changes.
+Killer: test/vectors.test.ts "rate-before-stake" (catalogueDraw).
+Refs: KAN-2058 plan PR-V (Jira 39569)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index ff6923d..90330de 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -2704,8 +2704,8 @@ export function catalogueDecide(facts: CatalogueRoundFacts): CatalogueVerdict {
+   const rate = facts.rateBps;
+   const t = facts.targetValueCents;
+   const v = facts.stakedValueCents + facts.moneyCents;
+-  if (!catalogueRateInBounds(rate)) return { verdict: 'refused', word: 'rate_out_of_bounds' };
+   if (v <= 0n) return { verdict: 'refused', word: 'stake_missing' };
++  if (!catalogueRateInBounds(rate)) return { verdict: 'refused', word: 'rate_out_of_bounds' };
+   if (v >= t) return { verdict: 'refused', word: 'stake_not_below_target' };
+   const p = catalogueRawChance(rate, v, t);
+   if (p < BigInt(CATALOGUE_MIN_CHANCE_PPM)) return { verdict: 'refused', word: 'chance_too_low' };

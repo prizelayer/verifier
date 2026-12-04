@@ -266,6 +266,44 @@ DEMO_RULES_2026_11_17 }`: the rule of a demo on dev, where on 17 and 18 November
 names it (`trace.ruleSet`) and adds a caveat, and nothing selects it by default. It is deleted at dev's
 next reset.
 
+### 3c. A catalogue round (catalogue_draw version 1)
+
+New in 0.5.0: this library recomputes the rules of the catalogue draw, the engine of a catalogue upgrade and
+of a Moonshot. The game is not live yet: no casino offers it.
+
+A round stakes `V` cents, the market value of the prizes staked (0 for a Moonshot) plus any money added, on a
+target item worth `t` cents with a market value of `M` cents, at the casino's rate `R` in basis points. The
+rate is an input the round records, never a constant: each casino sets its own, from 9 300 to 9 890. The upper
+bound is derived from the 99 % buy-back cap, `floor(9 900 × 999 / 1 000)`, so a claimed item stays below the
+stake at every allowed rate. The chance is
+
+`p = ceil(R × 100 × V / t)` ppm, in exact integers, rounded up so that no round returns less than its rate.
+
+A round is checked in this order, and the first check that fails gives the word:
+
+0. `R` is within 9 300..9 890, else `rate_out_of_bounds`;
+1. `V > 0`, else `stake_missing`;
+2. `V < t`, else `stake_not_below_target`;
+3. `p >= 1 000` (0.1 %), else `chance_too_low`;
+4. no money is added, or its last cent raised the chance (`p(V) > p(V − 1)`), else `money_cent_lost`;
+5. `p × M <= 1 000 000 × V`, else `control_refused`.
+
+These six checks are not every way the platform refuses a round. Before a round, the platform also refuses to
+stake a prize whose buy-back value is too low for it: when the round's rate times the prize's market value is
+more than 99.90 % of its buy-back value (`buy_back_too_low`). It also refuses a rate under the casino's own
+minimum. This library does not recompute either of those two checks, and the fixture holds no vector for them.
+
+The most money a round may add is the largest amount whose last cent still raised the chance below the target.
+A key of `n` points costs the least amount that reaches `p(prizes staked) + n × 10 000` ppm on an upgrade, and
+`n × 10 000` ppm on a Moonshot. An item may be published in a catalogue only when it passes control U at the
+highest rate, 9 890: its value is above 0 and at most its market value, a market item's value is its market
+value exactly, and `9 890 × M × 1 000 <= 10 000 × t × 999`.
+
+For example, Ana stakes her 12.00 EUR win and adds 8.00 EUR on a jersey worth 200.00 at a rate of 9 300: `p =
+ceil(9 300 × 100 × 2 000 / 20 000) = 93 000` ppm, 9.3 %. `catalogueDecide()` gives the verdict and
+`catalogueChancePpm()` the chance; the fixture's `catalogueDraw` body holds seven families of rounds at rates
+across and just outside the band, and eleven items with the refusal a publish gives each of them.
+
 ### 4. The edition fingerprint
 
 `SHA-256` over these bytes, in this exact order:
@@ -341,6 +379,13 @@ implementations; "it passed in Node" says nothing about the engine your players 
 | `boostKeyFor(step, points, limits?)` / `boostKeys(step, points, limits?)` | The key of `points` percentage points: its price is the least amount whose chance reaches `p(0)` plus `points` × 10 000 ppm, or `null` when that price is not accepted; and the keys of a list of points, lowest first. |
 | `recordedAmountCents(value, field)` | The wire rule of a recorded amount (section 3b): a decimal string of whole cents from `"1"` gives a `bigint`, an absent value gives `undefined`, and anything else throws, naming `field`. |
 | `DEMO_RULES_2026_11_17` | The dev-only demo rule set (section 3b). |
+| `catalogueDecide(facts)` | The verdict of a catalogue round (section 3c): `{ verdict: 'accepted', chancePpm }` or `{ verdict: 'refused', word }`, the word of the first check that fails. `facts` is a `CatalogueRoundFacts`, `{ rateBps, stakedValueCents, moneyCents, targetValueCents, targetMarketCents }`, cents as `BigInt`. Since 0.5.0. |
+| `catalogueChancePpm(rateBps, stakeCents, targetCents)` | `ceil(R × 100 × V / t)` ppm, exact in `BigInt`. Throws for a rate out of bounds or a stake outside `0 < V < t`. |
+| `catalogueRateInBounds(rateBps)` | Whether a casino may set that rate: 9 300 to 9 890 bps. |
+| `catalogueMoneyMaxCents(rateBps, heldCents, targetCents)` | The most money a round may add: the largest amount whose last cent raised the chance below the target, 0 when none. |
+| `catalogueWantedPpm(game, heldChancePpm, points)` / `catalogueKeyMoneyCents(rateBps, heldCents, targetCents, wantedPpm)` | The chance a key aims at, and the least money that reaches it below the target, or `null`. |
+| `cataloguePublishRefusal(item)` | Control U on one item at 9 890 bps: `null` when it may be published, else `buy_back_not_positive`, `buy_back_above_market`, `market_basis_mismatch` or `claim_control`. |
+| `CATALOGUE_*` constants | The engine's type, version and verifier reference, the least chance, the rate bounds and the control rate. |
 | `stepTable(p)` / `stepOutcome(v, p)` | The step's two-entry table, and `won` or `lost` for `v` over it. |
 
 Everything is `async`, because Web Crypto is. There's no synchronous variant on purpose: a second
@@ -377,6 +422,10 @@ snapshot — the item that filled it. The chain from seed to prize is complete.
 
 What remains outside it is **provenance**, not cryptography: that the item really existed in stock
 and really shipped to you. That is inventory and fulfilment, and no hash can settle it.
+
+For a catalogue round, it recomputes the chance, the verdict, the money limit, the keys and control U from
+the numbers (section 3c). It does not yet read a recorded catalogue round or its snapshot: that check comes
+with the game's published records.
 
 The `0x02` content preimage, which binds the whole item set to an edition, is also not implemented.
 `0x03` alone closes the player-facing slot → item gap, so `0x02` waits for a story that needs it.

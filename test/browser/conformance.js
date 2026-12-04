@@ -26,6 +26,19 @@ import {
   boostKeys,
   boostMaxCents,
   bytesFromHex,
+  CATALOGUE_CONTROL_RATE_BPS,
+  CATALOGUE_ENGINE_TYPE,
+  CATALOGUE_ENGINE_VERSION,
+  CATALOGUE_MIN_CHANCE_PPM,
+  CATALOGUE_RATE_MAX_BPS,
+  CATALOGUE_RATE_MIN_BPS,
+  catalogueChancePpm,
+  catalogueDecide,
+  catalogueKeyMoneyCents,
+  catalogueMoneyMaxCents,
+  cataloguePublishRefusal,
+  catalogueRateInBounds,
+  catalogueWantedPpm,
   commitment,
   derive,
   editionBytes,
@@ -626,6 +639,67 @@ export async function runConformance(fixture) {
     }
   }
 
+  // --- the catalogue draw, version 1: every round, its money limit, its keys, and control U on every item ---
+  const cat = fixture.catalogueDraw;
+  eq('catalogueDraw.engineType', CATALOGUE_ENGINE_TYPE, cat.constants.engineType);
+  eq('catalogueDraw.engineVersion', CATALOGUE_ENGINE_VERSION, cat.constants.engineVersion);
+  eq('catalogueDraw.minChancePpm', CATALOGUE_MIN_CHANCE_PPM, cat.constants.minChancePpm);
+  eq('catalogueDraw.rateBounds', `${CATALOGUE_RATE_MIN_BPS}..${CATALOGUE_RATE_MAX_BPS}`, `${cat.constants.rateMinBps}..${cat.constants.rateMaxBps}`);
+  eq('catalogueDraw.controlRateBps', CATALOGUE_CONTROL_RATE_BPS, cat.constants.controlRateBps);
+  const chanceOrZero = (rate, stake, target) => (stake === 0n ? 0 : catalogueChancePpm(rate, stake, target));
+  for (const family of cat.families) {
+    const where = `catalogueDraw/${family.id}`;
+    asserted.add(where);
+    const rate = family.rateBps;
+    eq(`${where}.rateInBounds`, catalogueRateInBounds(rate), family.rateInBounds);
+    for (const c of family.cases) {
+      const label = `${where}/${c.id}`;
+      asserted.add(label);
+      const s = BigInt(c.stakedValueCents);
+      const t = BigInt(c.targetValueCents);
+      const d = catalogueDecide({
+        rateBps: rate,
+        stakedValueCents: s,
+        moneyCents: BigInt(c.moneyCents),
+        targetValueCents: t,
+        targetMarketCents: BigInt(c.targetMarketCents),
+      });
+      eq(`${label}.verdict`, d.verdict === 'accepted' ? `accepted@${d.chancePpm}` : `refused:${d.word}`,
+        c.verdict === 'accepted' ? `accepted@${c.chancePpm}` : `refused:${c.word}`);
+      const open = family.rateInBounds && s < t;
+      eq(`${label}.open`, open, c.moneyMaxCents !== undefined && c.keys !== undefined);
+      if (!open || c.moneyMaxCents === undefined) continue;
+      const most = catalogueMoneyMaxCents(rate, s, t);
+      eq(`${label}.moneyMax`, `${most}@${chanceOrZero(rate, s + most, t)}`, `${c.moneyMaxCents}@${c.moneyMaxChancePpm}`);
+      const held = c.game === 'upgrade' ? catalogueChancePpm(rate, s, t) : 0;
+      for (const key of c.keys ?? []) {
+        asserted.add(`${label}/key-${key.points}`);
+        const wanted = catalogueWantedPpm(c.game, held, key.points);
+        const money = catalogueKeyMoneyCents(rate, s, t, wanted);
+        const got = money === null ? `${wanted}:none` : `${wanted}:${money}@${catalogueChancePpm(rate, s + money, t)}`;
+        const want = key.moneyCents === null ? `${key.wantedPpm}:none` : `${key.wantedPpm}:${key.moneyCents}@${key.chancePpm}`;
+        eq(`${label}/key-${key.points}`, got, want);
+      }
+    }
+    const least = family.leastChance;
+    if (least) {
+      asserted.add(`${where}/leastChance`);
+      const t = BigInt(least.targetValueCents);
+      const v = catalogueKeyMoneyCents(rate, 0n, t, CATALOGUE_MIN_CHANCE_PPM);
+      eq(`${where}/leastChance`, v === null ? 'none' : `${v}@${catalogueChancePpm(rate, v, t)}/${chanceOrZero(rate, v - 1n, t)}`,
+        `${least.leastStakeCents}@${least.chancePpm}/${least.belowChancePpm}`);
+    }
+  }
+  for (const item of cat.publishItems) {
+    asserted.add(`catalogueDraw/item/${item.id}`);
+    const refusal = cataloguePublishRefusal({
+      marketValueCents: BigInt(item.marketValueCents),
+      valueCents: BigInt(item.valueCents),
+      valueBasis: item.valueBasis,
+    });
+    eq(`catalogueDraw/item/${item.id}`, refusal ?? 'published', item.refusal ?? 'published');
+  }
+
   // --- the same fail-closed completeness check the Node suite makes ---
   // Without it the guarantee would hold in Node only: a family added on the platform side would
   // redden `npm test` while this pass went on silently proving less, in the three engines a player
@@ -641,11 +715,21 @@ export async function runConformance(fixture) {
     // on a family or a case that neither suite knows of is a failure by name, never passed over.
     const families = body && body.families;
     if (families) {
+      // A catalogue body carries its items next to its families; any other list there is refused by name.
+      for (const [list, value] of Object.entries(body)) {
+        if (Array.isArray(value) && !['families', 'publishItems'].includes(list)) {
+          failures.push(`${key} carries the list '${list}', which this browser pass never asserts`);
+        }
+      }
+      for (const item of body.publishItems ?? []) expected.push(`${key}/item/${item.id}`);
       for (const family of families) {
         const where = `${key}/${family.id}`;
         for (const [list, value] of Object.entries(family)) {
           if (Array.isArray(value) && !['slots', 'queries', 'cases', 'steps'].includes(list)) {
             failures.push(`family ${where} carries the list '${list}', which this browser pass never asserts`);
+          }
+          if (value !== null && typeof value === 'object' && !Array.isArray(value) && list !== 'leastChance') {
+            failures.push(`family ${where} carries the object '${list}', which this browser pass never asserts`);
           }
         }
         expected.push(where);
@@ -657,10 +741,11 @@ export async function runConformance(fixture) {
             }
           }
           expected.push(`${where}/${c.id}`);
-          for (const amount of c.amounts) expected.push(`${where}/${c.id}/amount-${amount.boostCents}`);
-          for (const p of c.keyPoints ?? []) expected.push(`${where}/${c.id}/key-${p}`);
+          for (const amount of c.amounts ?? []) expected.push(`${where}/${c.id}/amount-${amount.boostCents}`);
+          for (const p of c.keyPoints ?? (c.keys ?? []).map((k) => k.points)) expected.push(`${where}/${c.id}/key-${p}`);
         }
         for (const step of family.steps ?? []) expected.push(`${where}/${step.id}`);
+        if (family.leastChance !== undefined) expected.push(`${where}/leastChance`);
       }
       continue;
     }
