@@ -288,6 +288,11 @@ A round is checked in this order, and the first check that fails gives the word:
 4. no money is added, or its last cent raised the chance (`p(V) > p(V − 1)`), else `money_cent_lost`;
 5. `p × M <= 1 000 000 × V`, else `control_refused`.
 
+These six checks are not every way the platform refuses a round. Before a round, it also refuses a prize
+staked below 99.90 % of its market value at the round's rate (`buy_back_too_low`), and a rate under the
+casino's own minimum. This library does not recompute either of those two checks, and the fixture holds no
+vector for them.
+
 The most money a round may add is the largest amount whose last cent still raised the chance below the target.
 A key of `n` points costs the least amount that reaches `p(prizes staked) + n × 10 000` ppm on an upgrade, and
 `n × 10 000` ppm on a Moonshot. An item may be published in a catalogue only when it passes control U at the

@@ -23,7 +23,8 @@ The source commit is the platform's merge of the catalogue games (KAN-2058, plat
 #819), the last commit on its `main` that touched the file.
 
 The file is the platform's file for the catalogue draw (KAN-2058). It appends one body,
-`catalogueDraw`, and changes nothing above it: every byte of the earlier copy is kept as a prefix. The
+`catalogueDraw`, and changes no earlier body: every byte of the earlier copy up to its closing brace is
+kept, and only that brace and the newline around it make room for the new body. The
 body is version 1 of the catalogue draw: the chance of a round from the value staked, the target's value
 and the round's rate, the order in which a round's checks give their refusal word, seven families of
 cases at rates across the allowed band, and eleven catalogue items with the refusal, if any, that a

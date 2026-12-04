@@ -2211,6 +2211,25 @@ describe('catalogue draw version 1: control U on every item', () => {
   }
 });
 
+// No fixture round fails two of checks 3, 4 and 5, so these hand rounds, taken from the platform's own
+// "a round that fails two checks gets the first check's word", pin the order until the fixture carries one.
+describe('catalogue draw version 1: a round that fails two checks gets the first check\'s word', () => {
+  const round = (moneyCents: bigint, targetValueCents: bigint, targetMarketCents: bigint) =>
+    catalogueDecide({ rateBps: 9500, stakedValueCents: 0n, moneyCents, targetValueCents, targetMarketCents });
+
+  it('the least chance before the lost cent: 20 cents on 10 000.00 EUR, p(20) = p(19) = 19 ppm', () => {
+    assert.deepEqual(round(20n, 1_000_000n, 1_000_000n), { verdict: 'refused', word: 'chance_too_low' });
+  });
+
+  it('the lost cent before control: 10.60 EUR on 10 000.00 EUR at a 20 000.00 EUR market, p(1060) = p(1059)', () => {
+    assert.deepEqual(round(1_060n, 1_000_000n, 2_000_000n), { verdict: 'refused', word: 'money_cent_lost' });
+  });
+
+  it('the least chance before control: 10 cents on 200.00 EUR at a 400.00 EUR market', () => {
+    assert.deepEqual(round(10n, 20_000n, 40_000n), { verdict: 'refused', word: 'chance_too_low' });
+  });
+});
+
 /** The lists a family or a case may carry, each asserted by a loop above. Any other list is a new kind of vector. */
 const FAMILY_LISTS = new Set(['slots', 'queries', 'cases', 'steps']);
 const CASE_LISTS = new Set(['amounts', 'keyPoints', 'keys']);
