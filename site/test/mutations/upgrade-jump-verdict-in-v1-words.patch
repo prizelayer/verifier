@@ -1,12 +1,13 @@
 diff --git a/site/src/verdict.ts b/site/src/verdict.ts
+index 867f035..554f276 100644
 --- a/site/src/verdict.ts
 +++ b/site/src/verdict.ts
-@@ -99,7 +99,7 @@
+@@ -98,7 +98,7 @@ export function stepVerdictOf(report: UpgradeStepReport, engineVersion?: number)
              ? `Step ${step} cannot be checked: ${UPGRADE_V3_WORDS.underFloorCause}.`
              : failure.field !== undefined
              ? `Step ${step} cannot be checked. ${unusableWords(failure.field, failure.message)}`
--            : `Step ${step} does not match: ${stepFailWords(failure.check as UpgradeStepName, report.checks[failure.check], upgradeCheckWords(engineVersion, report.trace.stepRateBps))}`,
-+            : `Step ${step} does not match: ${stepFailWords(failure.check as UpgradeStepName, report.checks[failure.check], upgradeCheckWords(engineVersion === 2 ? 1 : engineVersion, report.trace.stepRateBps))}`,
+-            : `Step ${step} does not match: ${stepFailWords(failure.check as UpgradeStepName, report.checks[failure.check], upgradeCheckWords(engineVersion, report.trace.stepRateBps), engineVersion)}`,
++            : `Step ${step} does not match: ${stepFailWords(failure.check as UpgradeStepName, report.checks[failure.check], upgradeCheckWords(engineVersion === 2 ? 1 : engineVersion, report.trace.stepRateBps), engineVersion)}`,
        }
      }
      case "pending":

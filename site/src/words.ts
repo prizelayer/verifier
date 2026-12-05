@@ -497,6 +497,11 @@ export interface UpgradeVersionWords {
   readsRate: boolean
   /** Whether a step on this version may record an amount (versions 4 and 5). */
   recordsAmount: boolean
+  /**
+   * The failure line of a refused amount, on the step page and the open page. By version, because the bound of an
+   * amount is the value given up on version 4 and its market value on version 5.
+   */
+  amountFail(refusal: AmountRefusal, subject: AmountSubject): string
 }
 
 /** The labels and words of a step's checks for an edition on `engineVersion`, with the amount its step records. */
@@ -937,15 +942,28 @@ export const UPGRADE_V5_WORDS = {
   checksParagraph:
     "Your browser checks that the box is an upgrade box, that its chances match their fingerprint, that the item offered is a more valuable one in the same box, and that the house rule allows the item given up. It checks that the chance is the box's upgrade rate times the sum of the market value of the item given up and the amount recorded, divided by the value of the item offered. The chance is rounded up to a millionth. It checks that the amount is within the limits of the upgrade rules. Your browser works out the upgrade rate itself, from the box's chances and its price: it is the box's return, rounded down to 0.01 %, and at most 99.90 %. There is no upgrade below a 0.10% chance with no amount. There is no limit on upgrades in a row: a chain ends at the most valuable prize of the box.",
 
+  /**
+   * The failure line of a refused amount: version 4's, except when the amount reaches the target. Version 4's
+   * sentence there names the value given up, which on version 5 is the buy-back value, while the bound is the
+   * market value: a target worth 41.00 is reached by 40.00 in buy-back, 42.00 at market, plus 0.01.
+   */
+  amountFail: (refusal: AmountRefusal, subject: AmountSubject): string =>
+    refusal.limit === "reachesTarget"
+      ? `The market value of the item you gave up plus the amount recorded with this ${subject}, ${amountText(refusal.cents)}, is worth as much as the item you chose, or more. The upgrade rules do not allow this, so there is no chance to compute.`
+      : UPGRADE_V4_WORDS.amountFail(refusal, subject),
+
   /** Card 4's source line of an upgraded win on version 5: the market values fix the chance too. */
   winStep4Source:
     "Read from the open record: `open.stakedSlotIndex`, `open.stepBoostCents` (the amount recorded with the upgrade, absent when there is none), `open.stepChancePpm`, `open.stepChanceCompact`, `open.drawnSlotIndex` and `open.snapshotHash`; from the box record: the price, the chances, the buy-back values and the market values of `edition`, which fix the chance of the upgrade with that amount; from the prize list record: `snapshot.body`.",
 }
 
-/** The failure sentence of one step check: a refused amount in its own words, any other check by its version's words. */
-export function stepFailWords(name: UpgradeStepName, check: Check | undefined, words: UpgradeCheckWordSet): string {
+/**
+ * The failure sentence of one step check: a refused amount in its version's words for an amount, any other check
+ * by its version's check words.
+ */
+export function stepFailWords(name: UpgradeStepName, check: Check | undefined, words: UpgradeCheckWordSet, engineVersion: number | undefined): string {
   const refusal = name === "boostAmount" ? amountRefusal(check) : null
-  return refusal ? UPGRADE_V4_WORDS.amountFail(refusal, "upgrade") : words.fail[name]
+  return refusal ? upgradeWords(engineVersion).amountFail(refusal, "upgrade") : words.fail[name]
 }
 
 /** The line of a CANNOT CHECK: a wrongly formed amount says so, with the library's reason; any other keeps the library's. */
@@ -968,6 +986,7 @@ const V1_WORDS: UpgradeVersionWords = {
   winStep4: UPGRADE_WIN_STEP4,
   readsRate: false,
   recordsAmount: false,
+  amountFail: UPGRADE_V4_WORDS.amountFail,
 }
 
 const V2_WORDS: UpgradeVersionWords = {
@@ -995,6 +1014,7 @@ const V3_WORDS: UpgradeVersionWords = {
   winStep4: { ...UPGRADE_WIN_STEP4, source: UPGRADE_V3_WORDS.winStep4Source },
   readsRate: true,
   recordsAmount: false,
+  amountFail: UPGRADE_V4_WORDS.amountFail,
 }
 
 const V4_WORDS: UpgradeVersionWords = {
@@ -1018,6 +1038,7 @@ const V5_WORDS: UpgradeVersionWords = {
   },
   step2: UPGRADE_V5_WORDS.step2,
   winStep4: { ...UPGRADE_WIN_STEP4, source: UPGRADE_V5_WORDS.winStep4Source },
+  amountFail: UPGRADE_V5_WORDS.amountFail,
 }
 
 /**

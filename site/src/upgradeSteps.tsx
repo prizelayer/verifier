@@ -97,7 +97,7 @@ export function UpgradeStepCards({ report, input }: Props) {
                       ? words.ok[name]
                       : check.error !== undefined
                         ? unusableWords(check.field, check.error)
-                        : stepFailWords(name, check, words)
+                        : stepFailWords(name, check, words, input.edition.engineVersion)
                   return (
                     <li key={name} data-check={name} data-state={check ? (check.ok ? "match" : "mismatch") : "not-run"}>
                       <span className="font-medium">{words.labels[name]}:</span>{" "}

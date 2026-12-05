@@ -13,8 +13,8 @@ import { afterEach, describe, expect, it } from "vitest"
 import { editionFingerprint, parseEdition } from "@verifier"
 import { App } from "./App"
 import { fakeServer } from "./test/fakeServer"
-import { UPGRADE_EDITION, upgradeAnswers, WON_STEP } from "./test/upgradeExample"
-import { percentDown, UPGRADE_V4_WORDS, UPGRADE_V5_WORDS, upgradeWords } from "./words"
+import { UPGRADE_EDITION, UPGRADED_OPEN, upgradeAnswers, WON_STEP } from "./test/upgradeExample"
+import { percentDown, UPGRADE_V4_WORDS, UPGRADE_V5_WORDS, UPGRADE_WORDS_BY_VERSION, upgradeWords } from "./words"
 
 afterEach(() => {
   cleanup()
@@ -22,6 +22,7 @@ afterEach(() => {
 })
 
 const verdictWord = () => document.querySelector("[data-status] p")?.textContent ?? null
+const verdictLine = () => document.querySelectorAll("[data-status] p")[1]?.textContent ?? null
 const card = (step: number) => document.querySelector(`[data-step='${step}']`)?.textContent ?? ""
 const checkText = (name: string) => document.querySelector(`[data-check='${name}']`)?.textContent ?? ""
 const gaveUp = () => document.querySelector("[data-gave-up]")?.textContent ?? ""
@@ -59,9 +60,12 @@ type EditionAnswer = ReturnType<typeof marketEdition>
 const BOX_C = marketEdition("market-box-c-9400", "20600000-0000-4000-8000-0000000000c5")
 /** Slot 0 is 92.00 in buy-back and 100.00 at market: 9 400 × 10 000 is more than 9 990 × 9 200. */
 const BOX_92 = marketEdition("market-92-percent-9400", "20600000-0000-4000-8000-000000000092")
+/** R 9 431: slot 0 is 40.00 in buy-back and 42.00 at market; slot 1 is 41.00 in buy-back, so it takes no amount. */
+const BOX_UNDER = marketEdition("market-target-under-market-9431", "20600000-0000-4000-8000-000000009431")
 
 const V = 261902
 const STEP_ID = "20600000-0000-4000-8000-00000000057e"
+const WIN_ID = "20600000-0000-4000-8000-0000000000f1"
 const ok = (body: unknown) => ({ status: 200, body: JSON.stringify(body) })
 
 function v5Step(staked: number, target: number, chancePpm: number, extra: Record<string, unknown> = {}) {
@@ -92,6 +96,75 @@ async function openStep(edition: EditionAnswer, step: Record<string, unknown>, v
   await user.click(screen.getByRole("button", { name: "Look up" }))
   await waitFor(() => expect(verdictWord()).toBe(verdict))
 }
+
+/** The win a version 5 step made, as the open answer carries it: its draw, its chance, and the amount as given. */
+function v5Win(staked: number, target: number, chancePpm: number, extra: Record<string, unknown> = {}) {
+  return {
+    ...UPGRADED_OPEN,
+    winId: WIN_ID,
+    upgradeStepId: STEP_ID,
+    nonce: 3,
+    drawnPpmValue: V,
+    drawnSlotIndex: target,
+    stakedSlotIndex: staked,
+    stepChancePpm: chancePpm,
+    stepChanceCompact: percentDown(chancePpm),
+    stepOutcome: "won",
+    ...extra,
+  }
+}
+
+async function openWin(edition: EditionAnswer, open: Record<string, unknown>, verdict: string) {
+  const fp = await editionFingerprint(parseEdition(edition))
+  const answers = upgradeAnswers()
+  answers.set(`/verify/opens/${WIN_ID}`, ok({ ...open, editionId: edition.editionId, editionFingerprint: fp }))
+  answers.set(`/verify/editions/${edition.editionId}`, ok({ ...edition, editionFingerprint: fp }))
+  window.location.hash = `#open=${WIN_ID}`
+  const user = userEvent.setup()
+  render(<App fetchFn={fakeServer(answers).fetchFn} />)
+  await user.click(screen.getByRole("button", { name: "Look up" }))
+  await waitFor(() => expect(verdictWord()).toBe(verdict))
+}
+
+/** The version 5 sentence of an amount that reaches the target: it names the market value, the bound on version 5. */
+const REACHES_UPGRADE =
+  "The market value of the item you gave up plus the amount recorded with this upgrade, 0.01, is worth as much as the item you chose, or more. The upgrade rules do not allow this, so there is no chance to compute."
+const REACHES_WIN =
+  "The market value of the item you gave up plus the amount recorded with this win, 0.01, is worth as much as the item you chose, or more. The upgrade rules do not allow this, so there is no chance to compute."
+
+describe("a refused amount in version 5's words (KAN-2060)", () => {
+  it("names the market value when the amount reaches the target, and keeps version 4's other two lines", () => {
+    // Written out, not taken from the table: one character changed in the table fails here.
+    const fail = upgradeWords(5).amountFail
+    expect(fail({ limit: "reachesTarget", cents: 1 }, "upgrade")).toBe(REACHES_UPGRADE)
+    expect(fail({ limit: "reachesTarget", cents: 1 }, "win")).toBe(REACHES_WIN)
+    for (const subject of ["upgrade", "win"] as const) {
+      expect(fail({ limit: "lastCent", cents: 10 }, subject)).toBe(UPGRADE_V4_WORDS.amountFail({ limit: "lastCent", cents: 10 }, subject))
+      expect(fail({ limit: "version", cents: 2128, version: "3" }, subject)).toBe(
+        UPGRADE_V4_WORDS.amountFail({ limit: "version", cents: 2128, version: "3" }, subject),
+      )
+    }
+  })
+
+  it("leaves versions 1 to 4 with version 4's lines, unchanged", () => {
+    for (const version of [1, 2, 3, 4]) expect(UPGRADE_WORDS_BY_VERSION[version].amountFail, `version ${version}`).toBe(UPGRADE_V4_WORDS.amountFail)
+    expect(UPGRADE_WORDS_BY_VERSION[5].amountFail).not.toBe(UPGRADE_V4_WORDS.amountFail)
+  })
+
+  it("fails one cent on a target worth less than the market value given up, on the step page", async () => {
+    // Kills upgrade-v5-amount-fail-from-v4.patch: 40.00 in buy-back plus 0.01 does not reach 41.00; 42.00 at market does.
+    await openStep(BOX_UNDER, v5Step(0, 1, 966333, { boostCents: "1" }), "FAIL")
+    expect(gaveUp()).toBe("slot 0, counted at market value 4200 cents (buy-back value 4000 cents)")
+    expect(verdictLine()).toBe(`Step 2 does not match: ${REACHES_UPGRADE}`)
+    expect(checkText("boostAmount")).toBe(`The amount recorded: does not match. ${REACHES_UPGRADE}`)
+  })
+
+  it("fails one cent on that target recorded with an upgraded win, on the open page", async () => {
+    await openWin(BOX_UNDER, v5Win(0, 1, 966333, { stepBoostCents: "1" }), "FAIL")
+    expect(verdictLine()).toBe(`Step 4 does not match: ${REACHES_WIN}`)
+    expect(checkText("drawnSlotIndex")).toBe(`The slot: does not match. ${REACHES_WIN}`)
+  })
+})
 
 describe("a version 5 step on the page (KAN-2060)", () => {
   it("passes Ana's step with 21.28 recorded, and names the market value first in the row of the item given up (AC5)", async () => {

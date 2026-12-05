@@ -10,7 +10,6 @@ import {
   STEP_LOCKED,
   UPGRADE_STEP_OF,
   UPGRADE_V3_WORDS,
-  UPGRADE_V4_WORDS,
   UPGRADE_VERDICT,
   type UpgradeStepName,
   unusableWords,
@@ -35,7 +34,7 @@ export const CHECK_WORDS: Record<CheckName, string> = {
  */
 function slotOrChanceWords(report: VerificationReport, check: CheckName, engineVersion?: number): string {
   const refusal = check === "drawnSlotIndex" ? amountRefusal(report.checks.drawnSlotIndex) : null
-  if (refusal) return UPGRADE_V4_WORDS.amountFail(refusal, "win")
+  if (refusal) return upgradeWords(engineVersion).amountFail(refusal, "win")
   const chance = check === "drawnSlotIndex" ? wrongChanceShown(report.checks.drawnSlotIndex) : null
   return chance ? wrongChanceWords(chance, engineVersion) : FAIL_WORDS[check]
 }
@@ -99,7 +98,7 @@ export function stepVerdictOf(report: UpgradeStepReport, engineVersion?: number)
             ? `Step ${step} cannot be checked: ${UPGRADE_V3_WORDS.underFloorCause}.`
             : failure.field !== undefined
             ? `Step ${step} cannot be checked. ${unusableWords(failure.field, failure.message)}`
-            : `Step ${step} does not match: ${stepFailWords(failure.check as UpgradeStepName, report.checks[failure.check], upgradeCheckWords(engineVersion, report.trace.stepRateBps))}`,
+            : `Step ${step} does not match: ${stepFailWords(failure.check as UpgradeStepName, report.checks[failure.check], upgradeCheckWords(engineVersion, report.trace.stepRateBps), engineVersion)}`,
       }
     }
     case "pending":
