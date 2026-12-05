@@ -166,6 +166,19 @@ describe("a refused amount in version 5's words (KAN-2060)", () => {
   })
 })
 
+describe("an upgraded win of version 5 on the open page (KAN-2060)", () => {
+  it("verifies Ana's win with 21.28 recorded, with version 5's card 4 source line and the chance with the amount", async () => {
+    // ADR-KAN-1154 §11.3: 40.40 at market for 200.00 at 94.00 %, 21.28 recorded: 289 896 ppm. A card 4 that went
+    // back to version 4's source line would not name the market values, which fix this chance.
+    await openWin(BOX_C, v5Win(0, 1, 289896, { stepBoostCents: "2128" }), "PASS")
+    expect(card(4)).toContain(UPGRADE_V5_WORDS.winStep4Source.replaceAll("`", ""))
+    expect(card(4)).not.toContain(UPGRADE_V4_WORDS.winStep4Source.replaceAll("`", ""))
+    expect(document.querySelector("[data-amount-chance]")?.textContent).toBe(UPGRADE_V4_WORDS.winChance(2128, 289896))
+    // Under the PASS: the win's amount is taken as recorded, never compared with the upgrade's.
+    expect(document.querySelector("[data-upgrade-win]")?.textContent ?? "").toContain(UPGRADE_V4_WORDS.winPassCaveat)
+  })
+})
+
 describe("version 5 says the item chosen is worth more in buy-back value (KAN-2060)", () => {
   // A target is listed by its buy-back value and may be worth less than the market value given up: on box 9431,
   // 41.00 against 42.00. Written out, not taken from the table.
