@@ -925,15 +925,19 @@ export const UPGRADE_V5_WORDS = {
     }
   },
 
-  /** Card 2: version 4's title and source line, version 5's first paragraph, then the version 5 rule. */
+  /** Card 2: version 4's title, version 5's first paragraph, rule and source line. */
   step2: (rateBps: number | undefined, amountCents: number | undefined): { title: string; text: readonly string[]; source: string } => {
     const v4 = UPGRADE_V4_WORDS.step2(rateBps, amountCents)
     return {
       title: v4.title,
       text: [UPGRADE_V5_WORDS.firstParagraph, UPGRADE_V5_WORDS.rule, UPGRADE_V5_WORDS.checksParagraph, UPGRADE_V4_WORDS.casinoLimits],
-      source: v4.source,
+      source: UPGRADE_V5_WORDS.step2Source,
     }
   },
+
+  /** Card 2's source line: version 4's, naming the values of `edition` that fix the chance, market values included. */
+  step2Source:
+    "Read from the box record: `edition` (its chances, buy-back values and market values); from the step record: `step.engineType`, `step.editionFingerprint`, `step.stakedSlotIndex`, `step.targetSlotIndex`, `step.boostCents` (the amount recorded, absent when there is none), `step.chancePpm`, `step.chanceCompact` and `step.stepNo`.",
 
   /**
    * Card 2's first paragraph: version 3's, which says "a more valuable item". On version 5 a target is listed by

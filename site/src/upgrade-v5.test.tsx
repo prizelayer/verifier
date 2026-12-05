@@ -203,6 +203,15 @@ describe("version 5 says the item chosen is worth more in buy-back value (KAN-20
     for (const line of [...text, checks.ok.upgradeTarget, checks.fail.upgradeTarget]) expect(line).not.toMatch(/a more valuable|worth more than the item/)
   })
 
+  it("names the market values in card 2's source line, and version 4 keeps its own", () => {
+    for (const amount of [undefined, 2128]) {
+      expect(upgradeWords(5).step2(9431, amount).source).toBe(
+        "Read from the box record: `edition` (its chances, buy-back values and market values); from the step record: `step.engineType`, `step.editionFingerprint`, `step.stakedSlotIndex`, `step.targetSlotIndex`, `step.boostCents` (the amount recorded, absent when there is none), `step.chancePpm`, `step.chanceCompact` and `step.stepNo`.",
+      )
+      expect(upgradeWords(4).step2(9400, amount).source).toBe(UPGRADE_V4_WORDS.step2Source)
+    }
+  })
+
   it("leaves versions 3 and 4 as they were", () => {
     const first = "An upgrade gives up the item you hold for a chance at a more valuable item in the same box: the item you chose, not only the next one up."
     expect(upgradeWords(3).step2(9400, undefined).text[0]).toBe(first)
@@ -223,6 +232,8 @@ describe("a version 5 step on the page (KAN-2060)", () => {
     expect(card(2)).not.toContain(upgradeWords(3).step2(9400, undefined).text[0])
     expect(card(2)).toContain(UPGRADE_V5_WORDS.rule)
     expect(card(2)).toContain(UPGRADE_V4_WORDS.casinoLimits)
+    expect(card(2)).toContain(UPGRADE_V5_WORDS.step2Source.replaceAll("`", ""))
+    expect(card(2)).not.toContain(UPGRADE_V4_WORDS.step2Source.replaceAll("`", ""))
     expect(card(2)).not.toContain(UPGRADE_V4_WORDS.rule)
     expect(checkText("engineVersion")).toContain("version 5 of the upgrade rules")
   })
