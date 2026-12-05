@@ -1,0 +1,17 @@
+KAN-2060 PR-V page planted bug: version 5 shows version 4's sentence for an amount that reaches the target ("The value you gave up plus ..."), which is false when the bound is the market value.
+Killer: site/src/upgrade-v5.test.tsx "names the market value when the amount reaches the target, and keeps version 4's other two lines", "leaves versions 1 to 4 with version 4's lines, unchanged" and "fails one cent on a target worth less than the market value given up, on the step page".
+Refs: KAN-2060 review MUST-1
+
+diff --git a/site/src/words.ts b/site/src/words.ts
+index c6bdc32..36cac90 100644
+--- a/site/src/words.ts
++++ b/site/src/words.ts
+@@ -1038,7 +1038,7 @@ const V5_WORDS: UpgradeVersionWords = {
+   },
+   step2: UPGRADE_V5_WORDS.step2,
+   winStep4: { ...UPGRADE_WIN_STEP4, source: UPGRADE_V5_WORDS.winStep4Source },
+-  amountFail: UPGRADE_V5_WORDS.amountFail,
++  amountFail: UPGRADE_V4_WORDS.amountFail,
+ }
+ 
+ /**

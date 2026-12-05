@@ -3,15 +3,15 @@ Killer: test/upgrade-v4.test.ts "writes version 4's win caveat, with the amount 
 Refs: KAN-1569 plan v1.1 section 4
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 34fe365..3394787 100644
+index 396445a..4a4da93 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -717,7 +717,7 @@ export const UPGRADE_CAVEATS_BY_VERSION: Readonly<Record<number, UpgradeVersionC
+@@ -739,7 +739,7 @@ export const UPGRADE_CAVEATS_BY_VERSION: Readonly<Record<number, UpgradeVersionC
      stepNo: UPGRADE_V3_CAVEATS.stepNo,
      win: (stakedSlot: number, drawnSlot: number, stepId: string | undefined): string => UPGRADE_V3_CAVEATS.win(stakedSlot, drawnSlot, stepId),
    }),
 -  4: UPGRADE_V4_CAVEATS,
 +  4: UPGRADE_V3_CAVEATS,
+   5: UPGRADE_V5_CAVEATS,
  });
  
- /** The highest rate of a version 3 step, in basis points (99.90 %): a step never gives the player the edge. */

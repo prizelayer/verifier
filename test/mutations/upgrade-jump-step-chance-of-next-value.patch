@@ -1,13 +1,13 @@
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 65c17d6..10e3468 100644
+index 396445a..3f06a9c 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -904,7 +904,7 @@ function targetsFor(edition: UpgradeEditionOdds, slotIndex: number, rule: Upgrad
-     );
+@@ -1122,7 +1122,7 @@ function targetsFor(edition: UpgradeEditionOdds, slotIndex: number, rule: Upgrad
+   if (staked <= 0n) return [];
    const targets: UpgradeOffer[] = [];
    for (const slot of higher) {
--    const chancePpm = upgradeChancePpm(current, slot.requiredBuyBackValueCents, rate, rule.roundsUp);
-+    const chancePpm = upgradeChancePpm(current, higher[0].requiredBuyBackValueCents, rate, rule.roundsUp);
+-    const chancePpm = chanceUnder(rule, rate, staked, slot.requiredBuyBackValueCents);
++    const chancePpm = chanceUnder(rule, rate, staked, higher[0].requiredBuyBackValueCents);
      if (chancePpm < rule.minChancePpm) break;
      targets.push({ targetSlotIndex: slot.slotIndex, chancePpm });
    }

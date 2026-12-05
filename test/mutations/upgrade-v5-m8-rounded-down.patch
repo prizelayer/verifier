@@ -1,0 +1,17 @@
+KAN-2060 PR-V planted bug M5-8: The version 5 row rounds its chance down. Since the review fold (SHOULD-1), version 5 reads its rounding from its own row through the one shared formula, so the row decides it.
+Killer: test/vectors.test.ts "every version 5 case, from its box" (upgradeMarketStep/market-target-under-market-9431: 966 102, not 966 103); test/upgrade-v5.test.ts "is listed by buy-back, at 966 103 with no money"; test/upgrade.test.ts "knows versions 1, 2, 3, 4 and 5, each with its own rule, and nothing else".
+Refs: KAN-2060 review SHOULD-1 (reports/kan-2060/review-verifier-28-opus.md)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 25f8345..dce4cb4 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -866,7 +866,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
+     stepRtpBps: null,
+     stepRtpCapBps: UPGRADE_STEP_RTP_CAP_BPS,
+     stepRtpFloorBps: UPGRADE_STEP_RTP_FLOOR_BPS,
+-    roundsUp: true,
++    roundsUp: false,
+     boosts: true,
+     stakesAtMarket: true,
+   }),

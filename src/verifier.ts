@@ -668,6 +668,28 @@ export const UPGRADE_V4_CAVEATS = Object.freeze({
     'check.',
 });
 
+/**
+ * The caveats this library writes only for a version 5 step or win. DRAFTS: the words are the player owner's,
+ * and they are public only once approved with the merge. Version 5 is version 4 with the staked slot counted at
+ * its market value, so the win caveat says which value of each slot the chance reads, and that the staked slot
+ * passed the house rule; the step number reads as on version 3.
+ * Refs: KAN-2060, ADR-KAN-1154 amendment 11
+ */
+export const UPGRADE_V5_CAVEATS = Object.freeze({
+  stepNo: UPGRADE_V3_CAVEATS.stepNo,
+  win: (stakedSlot: number, drawnSlot: number, stepId: string | undefined, boostCents: bigint | undefined): string =>
+    `This win was made by an upgrade step from slot ${stakedSlot} on version 5 of the upgrade rules` +
+    `${boostCents === undefined ? '' : `, with an amount of ${centsText(boostCents)} recorded`}. This run checks ` +
+    `that slot ${drawnSlot} is a target the edition allows from slot ${stakedSlot} on that version, that slot ` +
+    `${stakedSlot} may be staked under the house rule of that version, that the chance is the box's upgrade rate ` +
+    `times the sum of the market value of slot ${stakedSlot} and the amount recorded, divided by the buy-back ` +
+    'value of the target, rounded up to a millionth, that the amount is within the limits of the upgrade rules, ' +
+    "and that the step's draw wins at it over the step's own table. Which target the step named is not compared " +
+    `here: it is shown on the step's own page${stepId === undefined ? '' : ` (step ${stepId})`}, and so are that ` +
+    `the staked win really held slot ${stakedSlot}, the step number and the engine type, which this run does not ` +
+    'check.',
+});
+
 /** The caveats of one version: on the step number of a step, and on the step that made an upgraded win. */
 export interface UpgradeVersionCaveats {
   stepNo(maxStepNo: number): string;
@@ -718,6 +740,7 @@ export const UPGRADE_CAVEATS_BY_VERSION: Readonly<Record<number, UpgradeVersionC
     win: (stakedSlot: number, drawnSlot: number, stepId: string | undefined): string => UPGRADE_V3_CAVEATS.win(stakedSlot, drawnSlot, stepId),
   }),
   4: UPGRADE_V4_CAVEATS,
+  5: UPGRADE_V5_CAVEATS,
 });
 
 /** The highest rate of a version 3 step, in basis points (99.90 %): a step never gives the player the edge. */
@@ -728,6 +751,15 @@ export const UPGRADE_STEP_RTP_CAP_BPS = 9_990;
  * edition below it can be published, so a step on one fails here rather than being checked at a made-up rate.
  */
 export const UPGRADE_STEP_RTP_FLOOR_BPS = 9_300;
+
+/**
+ * The house rule of version 5, in basis points (99.90 %): a held slot may be staked only when `R × m ≤ 9 990 × ℓ`,
+ * with `m` its market value, `ℓ` its buy-back value and `R` the box's rate. Its own constant, never the rate cap
+ * above, although both are 9 990: this one is `10 000 − 1 000 ppm ÷ 100`, so it follows the 0.1 % least chance,
+ * and with it a step never returns as much as the player gives up.
+ * Refs: KAN-2060, ADR-KAN-1154 amendment 11 §11.2
+ */
+export const UPGRADE_STAKE_RETURN_CAP_BPS = 9_990;
 
 /** The slot an upgrade step is offered for, and its chance. */
 export interface UpgradeOffer {
@@ -743,7 +775,8 @@ export interface UpgradeOffer {
  * `stepRtpFloorBps` and `stepRtpCapBps` ({@link upgradeStepRateBps}). `roundsUp` says which way the chance
  * is rounded to a whole ppm. `boosts` says whether a step may record an amount added to the value staked
  * ({@link boostStepLimits}). Every row states it: a missing limit once stood for "no amount", and version 4
- * has no fixed limit, so the answer is a field of its own.
+ * has no fixed limit, so the answer is a field of its own. `stakesAtMarket` says whether the chance counts the
+ * staked slot at its market value under the house rule ({@link upgradeStakeable}), or at its buy-back value.
  */
 export interface UpgradeRule {
   engineVersion: number;
@@ -756,6 +789,7 @@ export interface UpgradeRule {
   stepRtpFloorBps: number | null;
   roundsUp: boolean;
   boosts: boolean;
+  stakesAtMarket: boolean;
 }
 
 /**
@@ -765,8 +799,10 @@ export interface UpgradeRule {
  * steps, a minimum of 0.1 % for a named target and the single offer, and a chance at the rate of the step's
  * own box, rounded up, so every step gives back at least that rate. Version 4 is version 3 plus an amount
  * the step may record, added to the value staked, with no fixed limit of its own: the value staked plus the
- * amount stays under the target's value, and the amount's last cent raises the chance.
- * Refs: KAN-1567, KAN-1751, KAN-1569, ADR-KAN-1154 amendments 4, 8, 9 and 10
+ * amount stays under the target's value, and the amount's last cent raises the chance. Version 5 is version 4
+ * with the staked slot counted at its market value in the chance and in that bound, and only a slot that
+ * passes the house rule may be staked; the targets are still read by buy-back value.
+ * Refs: KAN-1567, KAN-1751, KAN-1569, KAN-2060, ADR-KAN-1154 amendments 4, 8, 9, 10 and 11
  */
 export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
   Object.freeze({
@@ -780,6 +816,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
     stepRtpFloorBps: null,
     roundsUp: false,
     boosts: false,
+    stakesAtMarket: false,
   }),
   Object.freeze({
     engineVersion: 2,
@@ -792,6 +829,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
     stepRtpFloorBps: null,
     roundsUp: false,
     boosts: false,
+    stakesAtMarket: false,
   }),
   Object.freeze({
     engineVersion: 3,
@@ -804,6 +842,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
     stepRtpFloorBps: UPGRADE_STEP_RTP_FLOOR_BPS,
     roundsUp: true,
     boosts: false,
+    stakesAtMarket: false,
   }),
   Object.freeze({
     engineVersion: 4,
@@ -816,6 +855,20 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
     stepRtpFloorBps: UPGRADE_STEP_RTP_FLOOR_BPS,
     roundsUp: true,
     boosts: true,
+    stakesAtMarket: false,
+  }),
+  Object.freeze({
+    engineVersion: 5,
+    minChancePpm: UPGRADE_V3_MIN_CHANCE_PPM,
+    offerMinChancePpm: UPGRADE_V3_MIN_CHANCE_PPM,
+    jumps: true,
+    maxSteps: null,
+    stepRtpBps: null,
+    stepRtpCapBps: UPGRADE_STEP_RTP_CAP_BPS,
+    stepRtpFloorBps: UPGRADE_STEP_RTP_FLOOR_BPS,
+    roundsUp: true,
+    boosts: true,
+    stakesAtMarket: true,
   }),
 ]);
 
@@ -928,12 +981,64 @@ export function upgradeChancePpm(
   if (currentCents <= 0n || nextCents <= currentCents) {
     throw new Error(`a step needs 0 < current < next, was ${currentCents} → ${nextCents}`);
   }
+  return Number(stepChance(currentCents, nextCents, rateBps, roundsUp));
+}
+
+/**
+ * `rateBps / 10 000 × 1 000 000 × staked / target` ppm, rounded up when `roundsUp`, else down: the one formula of
+ * every version's chance, so that a version reads its rounding from its own row and no version keeps a second copy
+ * of the maths. Each caller checks its own values first: before version 5 the target must be worth more than the
+ * value staked, and on version 5 it need not be.
+ */
+function stepChance(stakedCents: bigint, targetCents: bigint, rateBps: number, roundsUp: boolean): bigint {
   if (!Number.isInteger(rateBps) || rateBps < 1 || rateBps > 10_000) {
     throw new Error(`a step return is an integer in [1, 10000] bps, was ${rateBps}`);
   }
-  const numerator = BigInt(rateBps) * BigInt(PPM_TOTAL) * currentCents;
-  const denominator = 10_000n * nextCents;
-  return Number(roundsUp ? (numerator + denominator - 1n) / denominator : numerator / denominator);
+  const numerator = BigInt(rateBps) * BigInt(PPM_TOTAL) * stakedCents;
+  const denominator = 10_000n * targetCents;
+  return roundsUp ? (numerator + denominator - 1n) / denominator : numerator / denominator;
+}
+
+/**
+ * The house rule of version 5: a held slot with market value `marketCents` and buy-back value `buyBackCents` may
+ * be staked at a step rate of `rateBps` only when `rateBps × marketCents ≤ 9 990 × buyBackCents`, in exact
+ * integers. A slot that fails it has no offer and no target. At 94.00 %, a buy-back of 40.00 allows a market
+ * value up to 42.51; a prize that buys back at 92 % of its market value is refused.
+ * Refs: KAN-2060, ADR-KAN-1154 amendment 11 §11.2 and §11.3
+ */
+export function upgradeStakeable(rateBps: number, marketCents: bigint, buyBackCents: bigint): boolean {
+  if (!Number.isInteger(rateBps) || rateBps < 1 || rateBps > 10_000) {
+    throw new Error(`a step return is an integer in [1, 10000] bps, was ${rateBps}`);
+  }
+  return BigInt(rateBps) * marketCents <= BigInt(UPGRADE_STAKE_RETURN_CAP_BPS) * buyBackCents;
+}
+
+/** The value of a held slot that the chance counts: its buy-back value, or on version 5 its market value. */
+function stakedValueOf(slot: SlotOdds, rule: UpgradeRule): bigint {
+  return rule.stakesAtMarket ? slot.requiredMarketValueCents : slot.requiredBuyBackValueCents;
+}
+
+/** Whether a held slot may be staked under `rule`: always before version 5, then by the house rule. */
+function stakeableUnder(rule: UpgradeRule, rateBps: number, held: SlotOdds): boolean {
+  return !rule.stakesAtMarket || upgradeStakeable(rateBps, held.requiredMarketValueCents, held.requiredBuyBackValueCents);
+}
+
+/**
+ * The chance of a step under `rule` from a staked value to a target's buy-back value. Before version 5 it is
+ * {@link upgradeChancePpm}. On version 5 the staked value is a market value, which may reach a target that is
+ * listed by its buy-back (`ℓ < t ≤ m`), so it is not refused for that: the house rule, read before any chance,
+ * keeps the chance under a million, and a chance of a million or more is refused here rather than drawn.
+ */
+function chanceUnder(rule: UpgradeRule, rateBps: number, stakedCents: bigint, targetCents: bigint): number {
+  if (!rule.stakesAtMarket) return upgradeChancePpm(stakedCents, targetCents, rateBps, rule.roundsUp);
+  if (stakedCents <= 0n || targetCents <= 0n) {
+    throw new Error(`a step needs a value staked and a target above 0 cents, was ${stakedCents} → ${targetCents}`);
+  }
+  const chance = stepChance(stakedCents, targetCents, rateBps, rule.roundsUp);
+  if (chance >= BigInt(PPM_TOTAL)) {
+    throw new Error(`${stakedCents} cents staked for ${targetCents} gives a chance of ${chance} ppm, which is no step`);
+  }
+  return Number(chance);
 }
 
 /**
@@ -965,8 +1070,13 @@ function offerFor(edition: UpgradeEditionOdds, slotIndex: number, rule: UpgradeR
     if (target === undefined || slot.requiredBuyBackValueCents < target.requiredBuyBackValueCents) target = slot;
   }
   if (target === undefined) return null;
+  // Version 5: the house rule is read once a higher value exists (a top slot is top_value whatever its market
+  // value), and before any chance. A market value of 0 or less has no chance, under every minimum.
+  if (!stakeableUnder(rule, rate, held)) return null;
+  const staked = stakedValueOf(held, rule);
+  if (staked <= 0n) return null;
 
-  const chancePpm = upgradeChancePpm(current, target.requiredBuyBackValueCents, rate, rule.roundsUp);
+  const chancePpm = chanceUnder(rule, rate, staked, target.requiredBuyBackValueCents);
   return chancePpm < rule.offerMinChancePpm ? null : { targetSlotIndex: target.slotIndex, chancePpm };
 }
 
@@ -975,7 +1085,9 @@ function offerFor(edition: UpgradeEditionOdds, slotIndex: number, rule: UpgradeR
  * value is strictly higher than the held one, ordered by value, then by slot index, up to the first whose
  * chance is under the version's minimum. The chance never rises as the value rises, so no slot past that one
  * could pass. On version 1 the list is the offer of {@link upgradeTarget} alone. A held value of 0 lists
- * nothing.
+ * nothing. On version 5 the targets are still the slots worth more in buy-back, but each chance counts the held
+ * slot at its market value, so a target may be worth no more than that (it then takes no amount), and a slot
+ * that fails the house rule ({@link upgradeStakeable}) lists nothing.
  *
  * Throws for a version this library does not check, for a slot the edition does not hold, and on version 3
  * for an edition whose rate cannot be read ({@link upgradeStepRateBps}). The limit on steps is not checked
@@ -1008,9 +1120,14 @@ function targetsFor(edition: UpgradeEditionOdds, slotIndex: number, rule: Upgrad
           ? -1
           : 1,
     );
+  // Version 5: the house rule is read after "nothing is worth more" and before the list, so a slot that fails
+  // it has no target at all, and no chance is computed for it (its market value may pass a target's value).
+  if (higher.length === 0 || !stakeableUnder(rule, rate, held)) return [];
+  const staked = stakedValueOf(held, rule);
+  if (staked <= 0n) return [];
   const targets: UpgradeOffer[] = [];
   for (const slot of higher) {
-    const chancePpm = upgradeChancePpm(current, slot.requiredBuyBackValueCents, rate, rule.roundsUp);
+    const chancePpm = chanceUnder(rule, rate, staked, slot.requiredBuyBackValueCents);
     if (chancePpm < rule.minChancePpm) break;
     targets.push({ targetSlotIndex: slot.slotIndex, chancePpm });
   }
@@ -1045,7 +1162,8 @@ function unknownVersionWhy(engineVersion: unknown): string {
 /**
  * One step an amount may be added to: the edition's engine version, the step's rate (the box's own, from
  * {@link upgradeStepRateBps}), and the buy-back values staked and named, in cents. The platform's
- * `BoostStep` holds the same four facts.
+ * `BoostStep` holds the same four facts. On version 5 `stakedCents` is the held slot's market value, the value
+ * the chance and the bound on an amount count; the target stays its buy-back value.
  */
 export interface BoostStep {
   engineVersion: number;
@@ -1106,13 +1224,25 @@ export function boostChancePpm(step: BoostStep, boostCents: bigint): number {
   if (typeof boostCents !== 'bigint' || boostCents < 0n) {
     throw new Error(`an amount is a whole number of cents, 0 or more, was ${String(boostCents)}`);
   }
-  if (step.stakedCents + boostCents >= step.targetCents) {
+  if (reachesTarget(step, rule, boostCents)) {
     throw new Error(
       `${boostCents} cents reach the target's value: ${step.stakedCents} + ${boostCents} >= ${step.targetCents} cents, ` +
         'so the step has no chance to compute',
     );
   }
-  return upgradeChancePpm(step.stakedCents + boostCents, step.targetCents, step.rateBps, rule.roundsUp);
+  return chanceUnder(rule, step.rateBps, step.stakedCents + boostCents, step.targetCents);
+}
+
+/**
+ * Whether the value staked plus `boostCents` reaches the target's value, so the step has no chance with that
+ * amount. On version 5 the value staked is the market value, and a target is listed by its buy-back, so a target
+ * may be worth no more than the value staked (`ℓ < t ≤ m`): with no amount it keeps its chance, and any amount on
+ * it reaches the target, so it takes no cash.
+ * Refs: KAN-2060, ADR-KAN-1154 amendment 11 §11.2 points 4 and 5
+ */
+function reachesTarget(step: BoostStep, rule: UpgradeRule, boostCents: bigint): boolean {
+  if (rule.stakesAtMarket && boostCents === 0n) return false;
+  return step.stakedCents + boostCents >= step.targetCents;
 }
 
 /** The casino's money limit, or null when it has none. */
@@ -1262,11 +1392,11 @@ export type BoostLimitResult = { ok: true; chancePpm: number } | ({ ok: false } 
  * Refs: KAN-1569 plan v1.1 L10, ADR-KAN-1154 amendment 9 §9.8, amendment 10
  */
 export function boostStepLimits(step: BoostStep, boostCents: bigint): BoostLimitResult {
-  boostRuleOf(step.engineVersion);
+  const rule = boostRuleOf(step.engineVersion);
   if (typeof boostCents !== 'bigint' || boostCents < 0n) {
     throw new Error(`a recorded amount is a whole number of cents, 0 or more, was ${String(boostCents)}`);
   }
-  if (step.stakedCents + boostCents >= step.targetCents) return { ok: false, limit: 'reachesTarget' };
+  if (reachesTarget(step, rule, boostCents)) return { ok: false, limit: 'reachesTarget' };
   const chancePpm = boostChancePpm(step, boostCents);
   if (boostCents === 0n) return { ok: true, chancePpm };
   if (chancePpm <= boostChancePpm(step, boostCents - 1n)) return { ok: false, limit: 'lastCent', chancePpm };
@@ -1289,12 +1419,18 @@ function boostLimitWhy(failure: BoostLimitFailure, boostCents: bigint): string {
 
 /** The step a recorded amount is added to, from the edition: the staked and named slots' values, at `rateBps`. */
 function boostStepOf(edition: UpgradeEditionOdds, rule: UpgradeRule, rateBps: number, stakedSlot: number, targetSlot: number): BoostStep {
-  const valueOf = (slotIndex: number): bigint => {
+  const slotOf = (slotIndex: number): SlotOdds => {
     const slot = edition.slots.find((s) => s.slotIndex === slotIndex);
     if (slot === undefined) throw new Error(`slot ${slotIndex} is not in the edition`);
-    return slot.requiredBuyBackValueCents;
+    return slot;
   };
-  return { engineVersion: rule.engineVersion, rateBps, stakedCents: valueOf(stakedSlot), targetCents: valueOf(targetSlot) };
+  // The staked side is the value the chance counts (the market value on version 5); the target is its buy-back.
+  return {
+    engineVersion: rule.engineVersion,
+    rateBps,
+    stakedCents: stakedValueOf(slotOf(stakedSlot), rule),
+    targetCents: slotOf(targetSlot).requiredBuyBackValueCents,
+  };
 }
 
 /**
@@ -2230,7 +2366,7 @@ export interface UpgradeStepInput {
     outcome: 'won' | 'lost';
     stepNo: number;
     /**
-     * Version 4 only: the amount recorded as added to the value staked, a decimal string of whole cents from 1.
+     * Versions 4 and 5: the amount recorded as added to the value staked, a decimal string of whole cents from 1.
      * Absent when none was added; any other shape (a JSON number, "0", a fraction) makes the step unreadable.
      */
     boostCents?: string;
@@ -2290,7 +2426,8 @@ export interface UpgradeStepReport {
  * this library checks, that the target is one its version allows from the staked slot (version 1: the next
  * value up; version 2: any higher value at 1 % or more; versions 3 and 4: any higher value at 0.1 % or more,
  * read on the chance with no amount) and the chance its version's (the fair floor on versions 1 and 2, the
- * box's rate rounded up on version 3, and on version 4 the same with the amount the step records), that the
+ * box's rate rounded up on version 3, and on version 4 the same with the amount the step records; on version 5
+ * the staked slot counts at its market value, and only a slot that passes the house rule has a target), that the
  * amount keeps to the rules on it (`boostAmount`; versions 1 to 3 record none), that the step number is
  * within its version's limit, that the seed reproduces the drawn value, and that this value reads as the
  * recorded outcome over the step's own table. A lost step verifies exactly like a won one.

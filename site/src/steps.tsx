@@ -140,7 +140,7 @@ function CheckList({ step, report, input }: Props & { step: StepNumber }) {
  */
 function winFailWords(check: Check, input: VerificationInput): string {
   const refusal = amountRefusal(check)
-  if (refusal) return UPGRADE_V4_WORDS.amountFail(refusal, "win")
+  if (refusal) return upgradeWords(input.edition.engineVersion).amountFail(refusal, "win")
   const chance = wrongChanceShown(check)
   const words = chance ? wrongChanceWords(chance, input.edition.engineVersion) : FAIL_WORDS.drawnSlotIndex
   const amountMissing =

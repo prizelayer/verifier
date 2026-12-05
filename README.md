@@ -304,6 +304,41 @@ ceil(9 300 × 100 × 2 000 / 20 000) = 93 000` ppm, 9.3 %. `catalogueDecide()` g
 `catalogueChancePpm()` the chance; the fixture's `catalogueDraw` body holds seven families of rounds at rates
 across and just outside the band, and eleven items with the refusal a publish gives each of them.
 
+### 3d. An upgrade step at market value (upgrade version 5)
+
+New in 0.6.0: this library checks version 5 of the upgrade engine. On version 5 the item given up counts at its
+**market value** in the chance, and the item it could win counts at its buy-back value, as before. Both values
+are in the edition, so the edition fingerprint binds them. Everything else is version 4: the box's rate `R` of
+section 3b, the rounding up, the amount, the lost-cent rule, the 1 000 ppm (0.10 %) minimum on the chance with
+no amount, and no limit on steps in a row.
+
+With `m` the market value of the slot staked, `l` its buy-back value, `t` the buy-back value of the target and
+`b` the amount recorded (0 when none), a step is checked in this order:
+
+1. **The house rule**: the slot may be staked only when `R × m <= 9 990 × l`, that is, when the rate times its
+   market value is at most 99.90 % of its buy-back value. A slot that fails it has no offer and no target
+   (`buy_back_too_low`). The rule is read after "nothing is worth more", so the top value keeps its own
+   reason (`top_value`), and before any chance is computed;
+2. **the targets**: every slot with a buy-back value above `l`, as on version 4, up to the first whose chance
+   with no amount is under 1 000 ppm;
+3. **the chance**: `p(b) = ceil(R × 1 000 000 × (m + b) / (10 000 × t))` ppm;
+4. **the amount**: accepted only when `m + b < t`, and when its last cent raised the chance. A target worth no
+   more than the market value staked (`t <= m`) keeps its chance with no amount and takes no cash: its highest
+   amount is 0, and 1 cent is refused as too high (`boost_too_high`).
+
+The 9 990 of the house rule is its own constant (`UPGRADE_STAKE_RETURN_CAP_BPS`), never the cap on the rate,
+which happens to have the same value today.
+
+For example, on box C of the fixture at market (rate 9 400, 94.00 %), Ana gives up an item worth 40.00 in
+buy-back and 40.40 at market for one worth 200.00. The house rule holds, since 9 400 × 4 040 = 37 976 000 is at
+most 9 990 × 4 000 = 39 960 000. Her chance is `p(0) = 9 400 × 4 040 / 200 = 189 880` ppm, shown as "18.98%";
+with 21.28 recorded it is 289 896 ppm, "28.98%"; and the most she may add is 159.59. Version 4 would give
+188 000 and 288 016 for the same step. An item worth 92.00 in buy-back and 100.00 at market, on the same rate,
+fails the house rule (9 400 × 10 000 is more than 9 990 × 9 200), so it has no upgrade at all.
+`upgradeStakeable()` is the house rule; the fixture's `upgradeMarketStep` body holds four families of steps and
+ten edges of the house rule. A version this library does not know, version 6 for example, fails its step and
+its win, and is never read by version 5's rule.
+
 ### 4. The edition fingerprint
 
 `SHA-256` over these bytes, in this exact order:
@@ -366,13 +401,15 @@ implementations; "it passed in Node" says nothing about the engine your players 
 | `verifyUpgradeStep(input, options?)` | One upgrade step, won or lost (section 3b). Returns an `UpgradeStepReport`, with its own check names (`UPGRADE_STEP_CHECK_NAMES`; `boostAmount`, the amount recorded, since 0.4.0). Never throws. |
 | `upgradeTarget(edition, slotIndex, engineVersion?)` | The single step a win in that slot is offered on that version (version 1 when not given), `{ targetSlotIndex, chancePpm }`, or `null`. |
 | `upgradeTargets(edition, slotIndex, engineVersion)` | Every target a win in that slot may name on that version (section 3b), each `{ targetSlotIndex, chancePpm }`. The cap on steps is not applied here: a win at the cap still gets its list. Throws for a version it does not check. |
-| `UPGRADE_RULES` / `upgradeRule(engineVersion)` | The versions of the upgrade engine this library checks, each with its minimum chance, whether a step may jump, and whether a step may record an amount (`boosts`, true on version 4 only); `undefined` for any other version. |
+| `UPGRADE_RULES` / `upgradeRule(engineVersion)` | The versions of the upgrade engine this library checks, each with its minimum chance, whether a step may jump, and whether a step may record an amount (`boosts`, true on versions 4 and 5), and whether the slot staked counts at its market value (`stakesAtMarket`, true on version 5 only); `undefined` for any other version. |
 | `upgradeChancePpm(current, next, rateBps?, roundsUp?)` | `rateBps × 1 000 000 × current / (10 000 × next)`, rounded down, or up when `roundsUp`; by default `floor(1 000 000 × current / next)`. Exact in `BigInt`. |
-| `upgradeStepRateBps(edition, engineVersion)` | The step's return in basis points: 10 000 on versions 1 and 2; on versions 3 and 4 the box's own rate, computed from the edition (section 3b). Throws for a box under 9 300 or with no positive price. |
+| `upgradeStepRateBps(edition, engineVersion)` | The step's return in basis points: 10 000 on versions 1 and 2; on versions 3 to 5 the box's own rate, computed from the edition (section 3b). Throws for a box under 9 300 or with no positive price. |
 | `UPGRADE_V3_CAVEATS` | The two caveats a version 3 report adds: what the step number check covers, and what the check of an upgraded win covers. |
 | `UPGRADE_V4_CAVEATS` | The two caveats a version 4 report adds: the step number check, as on version 3, and what the check of an upgraded win covers, with the amount recorded. |
+| `UPGRADE_V5_CAVEATS` | The two caveats a version 5 report adds: the step number check, as on version 3, and what the check of an upgraded win covers, with the market value given up. Since 0.6.0. |
+| `upgradeStakeable(rateBps, marketCents, buyBackCents)` / `UPGRADE_STAKE_RETURN_CAP_BPS` | The house rule of version 5 (section 3d): whether `R × m <= 9 990 × l`, exact in `BigInt`, and its 9 990. Throws for a rate it cannot read. Since 0.6.0. |
 | `UPGRADE_CAVEATS_BY_VERSION` | Those caveats for each version this library checks, one entry per version of `UPGRADE_RULES`. |
-| `boostChancePpm(step, boostCents)` | The chance of a version 4 step with an amount, `p(b)` of section 3b, exact in `BigInt`; `step` is a `BoostStep`, `{ engineVersion, rateBps, stakedCents, targetCents }`. Throws for an amount that reaches the target's value. |
+| `boostChancePpm(step, boostCents)` | The chance of a version 4 or 5 step with an amount, `p(b)` of sections 3b and 3d, exact in `BigInt`; `step` is a `BoostStep`, `{ engineVersion, rateBps, stakedCents, targetCents }`, where `stakedCents` is the market value on version 5. Throws for an amount that reaches the target's value. |
 | `boostStepLimits(step, boostCents)` | The check of an amount a step records, against the rules of section 3b in their order: `{ ok: true, chancePpm }`, or `{ ok: false, limit }` with `limit` one of `reachesTarget`, `lastCent`. The step check and the check of an upgraded win both use it. |
 | `boostMaxCents(step, limits?)` | The highest amount a step accepts: one cent under the target's value and, when given, under a casino's own limits (`BoostLimits`, `{ maxCents, maxChancePpm }`, each `null` for none and never left out); 0 when it accepts none. |
 | `boostDecision(step, boostCents, limits?)` | The answer for an amount from 1 cent, as the platform gives it: `accepted` at its chance, or `refused` with `boost_too_high` or `boost_cent_lost` and the highest amount accepted. |

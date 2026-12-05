@@ -166,13 +166,13 @@ describe("the words of each version", () => {
     }
     const entries = UPGRADE_RULES.map((r) => UPGRADE_WORDS_BY_VERSION[r.engineVersion])
     expect(new Set(entries).size).toBe(entries.length)
-    // Only version 4 records an amount, and versions 3 and 4 read the box's rate.
-    expect(UPGRADE_RULES.filter((r) => upgradeWords(r.engineVersion).recordsAmount).map((r) => r.engineVersion)).toEqual([4])
-    expect(UPGRADE_RULES.filter((r) => upgradeWords(r.engineVersion).readsRate).map((r) => r.engineVersion)).toEqual([3, 4])
+    // Versions 4 and 5 record an amount, and versions 3 to 5 read the box's rate.
+    expect(UPGRADE_RULES.filter((r) => upgradeWords(r.engineVersion).recordsAmount).map((r) => r.engineVersion)).toEqual([4, 5])
+    expect(UPGRADE_RULES.filter((r) => upgradeWords(r.engineVersion).readsRate).map((r) => r.engineVersion)).toEqual([3, 4, 5])
   })
 
   it("gives a version the library does not check version 1's words, as before", () => {
-    expect(upgradeWords(5)).toBe(UPGRADE_WORDS_BY_VERSION[1])
+    expect(upgradeWords(6)).toBe(UPGRADE_WORDS_BY_VERSION[1])
     expect(upgradeWords(undefined)).toBe(UPGRADE_WORDS_BY_VERSION[1])
   })
 })
@@ -278,12 +278,12 @@ describe("the version 4 sentences", () => {
     )
   })
 
-  it("the two changed approved sentences name version 4 (sentences 14 and 15)", () => {
+  it("the two changed approved sentences name versions 4 and 5 (sentences 14 and 15; KAN-2060)", () => {
     expect(UPGRADE_V3_WORDS.unknownVersionFail).toBe(
-      "This box uses another version of the upgrade rules. This page checks versions 1, 2, 3 and 4 only, so it cannot confirm this upgrade.",
+      "This box uses another version of the upgrade rules. This page checks versions 1, 2, 3, 4 and 5 only, so it cannot confirm this upgrade.",
     )
-    expect(UPGRADE_V3_WORDS.unknownVersionChance("40.00%", "5")).toBe(
-      "The chance shown with this upgraded win, 40.00%, cannot be checked: this box uses version 5 of the upgrade rules, and this page checks versions 1, 2, 3 and 4 only.",
+    expect(UPGRADE_V3_WORDS.unknownVersionChance("40.00%", "6")).toBe(
+      "The chance shown with this upgraded win, 40.00%, cannot be checked: this box uses version 6 of the upgrade rules, and this page checks versions 1, 2, 3, 4 and 5 only.",
     )
   })
 

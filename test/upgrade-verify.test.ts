@@ -136,8 +136,8 @@ describe('verifyUpgradeStep', () => {
   });
 
   it('fails an edition on another version of the upgrade engine, even with its own true fingerprint', async () => {
-    // Version 5: versions 1 to 4 are all checked since KAN-1569.
-    const v3: Edition = { ...EDITION, engineVersion: 5 };
+    // Version 6: versions 1 to 5 are all checked since KAN-2060.
+    const v3: Edition = { ...EDITION, engineVersion: 6 };
     const report = await verifyUpgradeStep({
       ...wonStep,
       edition: v3,
@@ -146,7 +146,7 @@ describe('verifyUpgradeStep', () => {
     assert.equal(report.status, 'failed');
     assert.equal(report.firstFailure?.check, 'engineVersion');
     assert.equal(report.checks.editionFingerprint?.ok, true);
-    assert.equal(report.checks.engineVersion?.computed, '5');
+    assert.equal(report.checks.engineVersion?.computed, '6');
   });
 
   // MUST-1 of the review of #15: each core check fails on its own forged input.
@@ -204,7 +204,7 @@ describe('verifyUpgradeStep', () => {
     editionFingerprint: async () => ({ ...wonStep, expected: { ...wonStep.expected, editionFingerprint: 'cd'.repeat(32) } }),
     engineType: async () => ({ ...wonStep, engineType: 'single_draw_weighted_table' }),
     engineVersion: async () => {
-      const v3: Edition = { ...EDITION, engineVersion: 5 };
+      const v3: Edition = { ...EDITION, engineVersion: 6 };
       return { ...wonStep, edition: v3, expected: { ...wonStep.expected, editionFingerprint: await editionFingerprint(v3) } };
     },
     upgradeTarget: async () => ({ ...wonStep, expected: { ...wonStep.expected, targetSlotIndex: 3 } }),
@@ -657,22 +657,22 @@ describe('version 2: a jump', () => {
     assert.deepEqual(report.checks.engineVersion, { ok: true, expected: '1', computed: '1' });
   });
 
-  it('fails closed on version 5: no other version\'s rule reads the step', async () => {
-    const v3: Edition = { ...EDITION, engineVersion: 5 };
+  it('fails closed on version 6: no other version\'s rule reads the step', async () => {
+    const v3: Edition = { ...EDITION, engineVersion: 6 };
     const report = await verifyUpgradeStep({ ...jump, edition: v3, expected: { ...jump.expected, editionFingerprint: await editionFingerprint(v3) } });
     assert.equal(report.status, 'failed');
     assert.equal(report.firstFailure?.check, 'engineVersion');
-    assert.deepEqual(report.checks.engineVersion, { ok: false, expected: '1 or 2 or 3 or 4', computed: '5' });
+    assert.deepEqual(report.checks.engineVersion, { ok: false, expected: '1 or 2 or 3 or 4 or 5', computed: '6' });
     assert.equal(report.checks.upgradeTarget, undefined);
     assert.equal(report.trace.computedOffer, undefined);
     assert.deepEqual(
       report.notRun.map((n) => [n.check, n.reason]),
       [
-        ['upgradeTarget', 'version 5 of the upgrade rules is not checked here'],
-        ['upgradeChance', 'version 5 of the upgrade rules is not checked here'],
-        ['boostAmount', 'version 5 of the upgrade rules is not checked here'],
+        ['upgradeTarget', 'version 6 of the upgrade rules is not checked here'],
+        ['upgradeChance', 'version 6 of the upgrade rules is not checked here'],
+        ['boostAmount', 'version 6 of the upgrade rules is not checked here'],
         ['chanceCompact', 'it needs the step chance, which could not be computed'],
-        ['stepNo', 'version 5 of the upgrade rules is not checked here'],
+        ['stepNo', 'version 6 of the upgrade rules is not checked here'],
         ['upgradeOutcome', 'it needs the step chance, which could not be computed'],
       ],
     );
@@ -735,18 +735,18 @@ describe('version 2: a jump', () => {
     assert.deepEqual(report.checks.drawnSlotIndex, { ok: false, expected: 'chance shown 16.66%', computed: 'fair chance none, slot 0 cannot step to slot 9' });
   });
 
-  it('fails closed on a win of version 5, revealed or locked', async () => {
-    const v3: Edition = { ...EDITION, engineVersion: 5 };
+  it('fails closed on a win of version 6, revealed or locked', async () => {
+    const v3: Edition = { ...EDITION, engineVersion: 6 };
     const v3Win = { ...jumpWin, edition: v3, expected: { ...jumpWin.expected, editionFingerprint: await editionFingerprint(v3) } };
     const revealed = await verify(v3Win);
     assert.equal(revealed.status, 'failed', revealed.summary);
-    assert.deepEqual(revealed.checks.drawnSlotIndex, { ok: false, expected: '2', computed: 'none: version 5 of the upgrade rules is not checked here' });
+    assert.deepEqual(revealed.checks.drawnSlotIndex, { ok: false, expected: '2', computed: 'none: version 6 of the upgrade rules is not checked here' });
     const locked = await verify({ ...v3Win, serverSeedHex: null });
     assert.equal(locked.status, 'failed', locked.summary);
     assert.deepEqual(locked.checks.drawnSlotIndex, {
       ok: false,
       expected: 'chance shown 16.66%',
-      computed: 'fair chance none, version 5 of the upgrade rules is not checked here',
+      computed: 'fair chance none, version 6 of the upgrade rules is not checked here',
     });
   });
 });

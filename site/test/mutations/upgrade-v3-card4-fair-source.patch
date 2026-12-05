@@ -1,7 +1,8 @@
 diff --git a/site/src/words.ts b/site/src/words.ts
+index c6bdc32..a3b9d3f 100644
 --- a/site/src/words.ts
 +++ b/site/src/words.ts
-@@ -910,7 +910,7 @@
+@@ -1011,7 +1011,7 @@ const V3_WORDS: UpgradeVersionWords = {
    step2: (rateBps) => UPGRADE_V3_WORDS.step2(rateBps),
    wrongChance: UPGRADE_V3_WORDS.wrongChance,
    compareLabels: UPGRADE_V3_WORDS.compareLabels,
@@ -9,4 +10,4 @@ diff --git a/site/src/words.ts b/site/src/words.ts
 +  winStep4: UPGRADE_WIN_STEP4,
    readsRate: true,
    recordsAmount: false,
- }
+   amountFail: UPGRADE_V4_WORDS.amountFail,

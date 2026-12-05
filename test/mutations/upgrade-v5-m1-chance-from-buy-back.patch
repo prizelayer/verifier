@@ -1,0 +1,17 @@
+KAN-2060 PR-V planted bug M5-1: The version 5 chance counts the staked slot at its buy-back value instead of its market value.
+Killer: test/vectors.test.ts "every version 5 case, from its box" (upgradeMarketStep/market-box-c-9400: 189 880, not 188 000); test/upgrade-v5.test.ts "reproduces ADR-KAN-1154 §11.3 ... (M5-1, M5-6)".
+Refs: KAN-2060 plan v1 P12 (Jira 39493, 39497)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 396445a..4256864 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1005,7 +1005,7 @@ export function upgradeStakeable(rateBps: number, marketCents: bigint, buyBackCe
+ 
+ /** The value of a held slot that the chance counts: its buy-back value, or on version 5 its market value. */
+ function stakedValueOf(slot: SlotOdds, rule: UpgradeRule): bigint {
+-  return rule.stakesAtMarket ? slot.requiredMarketValueCents : slot.requiredBuyBackValueCents;
++  return slot.requiredBuyBackValueCents;
+ }
+ 
+ /** Whether a held slot may be staked under `rule`: always before version 5, then by the house rule. */

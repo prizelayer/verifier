@@ -1,0 +1,13 @@
+diff --git a/site/src/words.ts b/site/src/words.ts
+index 66d8cf7..2b718be 100644
+--- a/site/src/words.ts
++++ b/site/src/words.ts
+@@ -1030,7 +1030,7 @@ export const UPGRADE_WORDS_BY_VERSION: Readonly<Record<number, UpgradeVersionWor
+   2: V2_WORDS,
+   3: V3_WORDS,
+   4: V4_WORDS,
+-  5: V5_WORDS,
++  5: [V4_WORDS, V5_WORDS][0],
+ })
+ 
+ export function upgradeWords(engineVersion: number | undefined): UpgradeVersionWords {

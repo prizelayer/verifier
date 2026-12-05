@@ -1,0 +1,17 @@
+KAN-2060 PR-V planted bug M5-3: The house rule reads 10 000 in place of 9 990, so a slot up to a 100 % return may be staked.
+Killer: test/vectors.test.ts "every edge of the version 5 house rule" (market-stake-edges, edges 2, 4 and 9); test/upgrade-v5.test.ts "refuses one cent or one basis point past the line, at 9 990 and never 10 000 (M5-3)".
+Refs: KAN-2060 plan v1 P12 (Jira 39493, 39497)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 396445a..4dad25f 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1000,7 +1000,7 @@ export function upgradeStakeable(rateBps: number, marketCents: bigint, buyBackCe
+   if (!Number.isInteger(rateBps) || rateBps < 1 || rateBps > 10_000) {
+     throw new Error(`a step return is an integer in [1, 10000] bps, was ${rateBps}`);
+   }
+-  return BigInt(rateBps) * marketCents <= BigInt(UPGRADE_STAKE_RETURN_CAP_BPS) * buyBackCents;
++  return BigInt(rateBps) * marketCents <= 10_000n * buyBackCents;
+ }
+ 
+ /** The value of a held slot that the chance counts: its buy-back value, or on version 5 its market value. */

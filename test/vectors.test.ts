@@ -31,6 +31,7 @@ import {
   UPGRADE_MAX_STEPS,
   UPGRADE_MIN_CHANCE_PPM,
   UPGRADE_RULES,
+  UPGRADE_STAKE_RETURN_CAP_BPS,
   UPGRADE_STEP_RTP_BPS,
   bigEndianUint32,
   boostChancePpm,
@@ -61,6 +62,7 @@ import {
   stepOutcome,
   stepTable,
   upgradeChancePpm,
+  upgradeStakeable,
   upgradeStepRateBps,
   upgradeRule,
   upgradeTarget,
@@ -2050,6 +2052,306 @@ function refusedBy(step: BoostStep, b: bigint, decision: Extract<BoostDecision, 
   return 'lastCent';
 }
 
+const MARKET_STEP = FIXTURE.upgradeMarketStep;
+
+interface MarketSlotVector {
+  slotIndex: number;
+  probabilityPpm: number;
+  buyBackValueCents: number;
+  marketValueCents: number;
+}
+
+interface MarketTargetVector {
+  targetSlotIndex: number;
+  /** The target's buy-back value. Compared with the slot's, never read. */
+  targetBuyBackValueCents: number;
+  chancePpm: number;
+  chanceCompact: string;
+  boostMaxCents: number;
+}
+
+interface MarketAmountVector extends BoostAmountVector {
+  targetSlotIndex: number;
+}
+
+interface MarketCaseVector {
+  id: string;
+  heldSlotIndex: number;
+  /** The held slot's two values. Compared with the slot's, never read. */
+  buyBackValueCents: number;
+  marketValueCents: number;
+  stakeable: boolean;
+  targets: MarketTargetVector[];
+  offer?: { targetSlotIndex: number; chancePpm: number; chanceCompact: string };
+  noOfferReason?: string;
+  amounts: MarketAmountVector[];
+}
+
+interface MarketBoxFamily extends BoxFamily {
+  slots: MarketSlotVector[];
+  cases: MarketCaseVector[];
+}
+
+interface MarketEdgeVector {
+  rateBps: number;
+  marketValueCents: number;
+  buyBackValueCents: number;
+  stakeable: boolean;
+}
+
+/** A family of edges has no box: each edge is a rate, a market value and a buy-back, and its stakeable flag. */
+interface MarketEdgeFamily {
+  id: string;
+  edges: MarketEdgeVector[];
+}
+
+const MARKET_FAMILIES = MARKET_STEP.families as (MarketBoxFamily | MarketEdgeFamily)[];
+const MARKET_BOXES = MARKET_FAMILIES.filter((f): f is MarketBoxFamily => !('edges' in f));
+
+/** A version 5 family's box as an edition: its own chances, buy-back and market values and price. */
+function marketEdition(family: MarketBoxFamily, engineVersion = 5): Edition {
+  return {
+    ...rateEdition(family, engineVersion),
+    slots: family.slots.map((slot) => ({
+      slotIndex: slot.slotIndex,
+      probabilityPpm: slot.probabilityPpm,
+      requiredBuyBackValueCents: BigInt(slot.buyBackValueCents),
+      requiredMarketValueCents: BigInt(slot.marketValueCents),
+    })),
+  };
+}
+
+/** The step from the held slot to a target, from the box: the market value the chance counts, the target's buy-back. */
+function marketStepFor(edition: Edition, held: number, target: number, rate: number): BoostStep {
+  const slot = (slotIndex: number) => edition.slots.find((s) => s.slotIndex === slotIndex);
+  const heldSlot = slot(held);
+  const targetSlot = slot(target);
+  assert.ok(heldSlot && targetSlot, `slots ${held} and ${target} are in the box`);
+  return { engineVersion: 5, rateBps: rate, stakedCents: heldSlot.requiredMarketValueCents, targetCents: targetSlot.requiredBuyBackValueCents };
+}
+
+/**
+ * One case of a version 5 family, every number computed by the library and compared with the vector: the
+ * house rule, the targets and their chances and highest amounts, the offer or the reason there is none, and
+ * each amount's decision. Throws on the first difference.
+ * Refs: KAN-2060
+ */
+function checkMarketCase(family: MarketBoxFamily, vector: MarketCaseVector, rate: number): void {
+  const where = `${family.id}/${vector.id}`;
+  const edition = marketEdition(family);
+  const held = edition.slots.find((slot) => slot.slotIndex === vector.heldSlotIndex);
+  assert.ok(held, `${where}: the held slot is in the box`);
+  assert.equal(held.requiredBuyBackValueCents, BigInt(vector.buyBackValueCents), `${where}: the buy-back value is the held slot's`);
+  assert.equal(held.requiredMarketValueCents, BigInt(vector.marketValueCents), `${where}: the market value is the held slot's`);
+  assert.equal(upgradeStakeable(rate, held.requiredMarketValueCents, held.requiredBuyBackValueCents), vector.stakeable, `${where}: stakeable`);
+
+  const targets = upgradeTargets(edition, vector.heldSlotIndex, 5);
+  assert.deepEqual(
+    targets,
+    vector.targets.map(({ targetSlotIndex, chancePpm }) => ({ targetSlotIndex, chancePpm })),
+    `${where}: targets`,
+  );
+  for (const target of vector.targets) {
+    const named = `${where}: target ${target.targetSlotIndex}`;
+    const step = marketStepFor(edition, vector.heldSlotIndex, target.targetSlotIndex, rate);
+    assert.equal(step.targetCents, BigInt(target.targetBuyBackValueCents), `${named}: the buy-back value is the slot's`);
+    assert.equal(stepChanceText(target.chancePpm), target.chanceCompact, `${named}: chanceCompact`);
+    assert.equal(boostChancePpm(step, 0n), target.chancePpm, `${named}: the chance with no amount`);
+    assert.equal(boostMaxCents(step), BigInt(target.boostMaxCents), `${named}: the highest amount`);
+  }
+
+  const offer = upgradeTarget(edition, vector.heldSlotIndex, 5);
+  if (vector.offer === undefined) {
+    assert.equal(offer, null, `${where}: no offer`);
+    assert.deepEqual(targets, [], `${where}: no offer, so no target`);
+    const higher = edition.slots.filter((slot) => slot.requiredBuyBackValueCents > held.requiredBuyBackValueCents);
+    // top_value is read before the house rule; buy_back_too_low only for a slot with something above it.
+    if (vector.noOfferReason === 'top_value') {
+      assert.equal(higher.length, 0, `${where}: top_value means nothing is worth more`);
+    } else {
+      assert.equal(vector.noOfferReason, 'buy_back_too_low', `${where}: a known reason`);
+      assert.ok(higher.length > 0, `${where}: buy_back_too_low has something above it`);
+      assert.equal(vector.stakeable, false, `${where}: buy_back_too_low means the house rule refuses the slot`);
+    }
+  } else {
+    assert.equal(vector.noOfferReason, undefined, `${where}: an offer has no reason against it`);
+    assert.deepEqual(offer, { targetSlotIndex: vector.offer.targetSlotIndex, chancePpm: vector.offer.chancePpm }, `${where}: offer`);
+    assert.deepEqual(offer, targets[0], `${where}: the offer is the first target`);
+    assert.equal(stepChanceText(vector.offer.chancePpm), vector.offer.chanceCompact, `${where}: offer chanceCompact`);
+  }
+
+  for (const amount of vector.amounts) {
+    const named = `${where}: ${amount.boostCents} cents on target ${amount.targetSlotIndex}`;
+    assert.ok(targets.some((t) => t.targetSlotIndex === amount.targetSlotIndex), `${named}: the target is listed`);
+    const step = marketStepFor(edition, vector.heldSlotIndex, amount.targetSlotIndex, rate);
+    const expected: BoostDecision =
+      amount.decision === 'accepted'
+        ? { decision: 'accepted', boostCents: BigInt(amount.boostCents), chancePpm: amount.chancePpm as number }
+        : { decision: 'refused', refusal: amount.refusal as BoostRefusal, boostMaxCents: BigInt(amount.boostMaxCents as number) };
+    assert.deepEqual(boostDecision(step, BigInt(amount.boostCents)), expected, named);
+    if (amount.decision === 'accepted') assert.equal(stepChanceText(amount.chancePpm as number), amount.chanceCompact, `${named}: chanceCompact`);
+  }
+}
+
+describe('the version 5 section of the fixture (KAN-2060)', () => {
+  it('states version 5 and the constants this library uses for it', () => {
+    const c = MARKET_STEP.constants;
+    const rule = upgradeRule(5);
+    assert.equal(c.engineType, UPGRADE_ENGINE_TYPE);
+    assert.equal(c.engineVersion, rule?.engineVersion);
+    assert.equal(c.maxSteps, rule?.maxSteps);
+    assert.equal(c.minChancePpm, rule?.minChancePpm);
+    assert.equal(c.offerMinChancePpm, rule?.offerMinChancePpm);
+    assert.equal(c.stepRtpCapBps, rule?.stepRtpCapBps);
+    assert.equal(c.stepRtpFloorBps, rule?.stepRtpFloorBps);
+    assert.equal(c.stakeReturnCapBps, UPGRADE_STAKE_RETURN_CAP_BPS);
+    // The note's derivation: 10 000 × (minChancePpm − 1) / minChancePpm, rounded down.
+    assert.equal(Math.floor((10_000 * (c.minChancePpm - 1)) / c.minChancePpm), c.stakeReturnCapBps);
+    assert.equal(Object.keys(c).length, 8, 'no constant this suite does not compare');
+    assert.equal(rule?.stakesAtMarket, true);
+    assert.equal(rule?.boosts, true);
+    assert.equal(rule?.roundsUp, true);
+    assert.equal(rule?.jumps, true);
+  });
+
+  it('has the families the platform named', () => {
+    assert.deepEqual(
+      MARKET_FAMILIES.map((family) => family.id),
+      ['market-box-c-9400', 'market-92-percent-9400', 'market-target-under-market-9431', 'market-lost-cent-9300', 'market-stake-edges'],
+    );
+  });
+
+  it('refuses a family whose written rate, S or boxBps is one off its box, either way', () => {
+    // As on versions 3 and 4 (S-7): R comes from the buy-backs of the box, never from the family's stepRtpBps.
+    for (const family of MARKET_BOXES) {
+      for (const delta of [-1, 1]) {
+        const rate = { ...family, stepRtpBps: family.stepRtpBps + delta };
+        assert.throws(() => checkRateFamily(rate, MARKET_STEP.constants), new RegExp(`family ${family.id} writes a rate of ${rate.stepRtpBps} bps`));
+        const s = { ...family, payoutTimesMillion: String(BigInt(family.payoutTimesMillion) + BigInt(delta)) };
+        assert.throws(() => checkRateFamily(s, MARKET_STEP.constants), new RegExp(`family ${family.id} writes S = ${s.payoutTimesMillion},`));
+        const box = { ...family, boxBps: family.boxBps + delta };
+        assert.throws(() => checkRateFamily(box, MARKET_STEP.constants), new RegExp(`family ${family.id} writes boxBps ${box.boxBps},`));
+      }
+    }
+  });
+
+  it('refuses a case whose stakeable flag, target, highest amount, reason or decision is changed', () => {
+    // The numbers are computed and compared, never read: a copy with one of them moved must be refused.
+    const family = MARKET_BOXES[0];
+    const rate = checkRateFamily(family, MARKET_STEP.constants);
+    const vector = family.cases[0];
+    assert.doesNotThrow(() => checkMarketCase(family, vector, rate));
+    const doctor = (change: (copy: MarketCaseVector) => void): MarketCaseVector => {
+      const copy = structuredClone(vector);
+      change(copy);
+      return copy;
+    };
+    assert.throws(() => checkMarketCase(family, doctor((c) => { c.stakeable = false; }), rate));
+    assert.throws(() => checkMarketCase(family, doctor((c) => { c.marketValueCents += 1; }), rate));
+    assert.throws(() => checkMarketCase(family, doctor((c) => { c.targets[0].chancePpm += 1; }), rate));
+    assert.throws(() => checkMarketCase(family, doctor((c) => { c.targets[0].boostMaxCents += 1; }), rate));
+    assert.throws(() => checkMarketCase(family, doctor((c) => { c.targets.pop(); }), rate));
+    assert.throws(() => checkMarketCase(family, doctor((c) => { c.noOfferReason = 'buy_back_too_low'; }), rate));
+    assert.throws(() => checkMarketCase(family, doctor((c) => { c.amounts[0].decision = 'refused'; c.amounts[0].refusal = 'boost_cent_lost'; c.amounts[0].boostMaxCents = 15_959; }), rate));
+    const box92 = MARKET_BOXES[1];
+    const rate92 = checkRateFamily(box92, MARKET_STEP.constants);
+    const unstakeable = box92.cases[0];
+    assert.doesNotThrow(() => checkMarketCase(box92, unstakeable, rate92));
+    assert.throws(() => checkMarketCase(box92, { ...unstakeable, noOfferReason: 'top_value' }, rate92));
+    assert.throws(() => checkMarketCase(box92, { ...unstakeable, stakeable: true }, rate92));
+  });
+});
+
+describe('every version 5 case, from its box', () => {
+  for (const family of MARKET_BOXES) {
+    it(`upgradeMarketStep/${family.id}`, () => {
+      record('upgradeMarketStep', family.id);
+      const rate = checkRateFamily(family, MARKET_STEP.constants);
+      for (const vector of family.cases) {
+        record('upgradeMarketStep', `${family.id}/${vector.id}`);
+        for (const target of vector.targets) record('upgradeMarketStep', `${family.id}/${vector.id}/target-${target.targetSlotIndex}`);
+        for (const amount of vector.amounts) {
+          record('upgradeMarketStep', `${family.id}/${vector.id}/target-${amount.targetSlotIndex}/amount-${amount.boostCents}`);
+        }
+        checkMarketCase(family, vector, rate);
+      }
+    });
+  }
+});
+
+describe('every edge of the version 5 house rule', () => {
+  for (const family of MARKET_FAMILIES.filter((f): f is MarketEdgeFamily => 'edges' in f)) {
+    it(`upgradeMarketStep/${family.id}`, () => {
+      record('upgradeMarketStep', family.id);
+      family.edges.forEach((edge, i) => {
+        record('upgradeMarketStep', `${family.id}/edge-${i}`);
+        assert.equal(
+          upgradeStakeable(edge.rateBps, BigInt(edge.marketValueCents), BigInt(edge.buyBackValueCents)),
+          edge.stakeable,
+          `edge ${i}: R ${edge.rateBps}, m ${edge.marketValueCents}, l ${edge.buyBackValueCents}`,
+        );
+      });
+    });
+  }
+});
+
+describe('the step check of version 5 accepts exactly the steps the engine allows (KAN-2060)', () => {
+  // Every slot above the held one with no amount, and every amount of every case and one cent either side, recorded
+  // as a step with its honest chance: the step page verifies it exactly when the engine lists the target and its own
+  // decision accepts the amount. A refused amount fails on the amount check, which the page names.
+  const seed = bytesFromHex(BOOST_CHANCE.serverSeedHex);
+  for (const family of MARKET_BOXES) {
+    it(`upgradeMarketStep/${family.id}`, async () => {
+      const rate = checkRateFamily(family, MARKET_STEP.constants);
+      const edition = marketEdition(family);
+      const fingerprint = await editionFingerprint(edition);
+      const v = (await derive(seed, 'alice-seed', 3)).value;
+      const step = (vector: MarketCaseVector, target: number, chance: number, boostCents?: number) =>
+        verifyUpgradeStep({
+          serverSeedHex: BOOST_CHANCE.serverSeedHex,
+          commitmentHex: BOOST_CHANCE.commitmentHex,
+          clientSeed: 'alice-seed',
+          nonce: 3,
+          edition,
+          engineType: MARKET_STEP.constants.engineType,
+          expected: {
+            editionFingerprint: fingerprint,
+            stakedSlotIndex: vector.heldSlotIndex,
+            targetSlotIndex: target,
+            chancePpm: chance,
+            chanceCompact: stepChanceText(chance),
+            drawnPpmValue: v,
+            outcome: stepOutcome(v, chance),
+            stepNo: 1,
+            ...(boostCents === undefined ? {} : { boostCents: String(boostCents) }),
+          },
+        });
+      for (const vector of family.cases) {
+        const held = edition.slots.find((slot) => slot.slotIndex === vector.heldSlotIndex) as SlotOdds;
+        for (const slot of edition.slots.filter((s) => s.requiredBuyBackValueCents > held.requiredBuyBackValueCents)) {
+          const listed = vector.targets.find((t) => t.targetSlotIndex === slot.slotIndex);
+          const report = await step(vector, slot.slotIndex, listed?.chancePpm ?? 500_000);
+          const where = `${family.id}/${vector.id}, slot ${slot.slotIndex} with no amount`;
+          assert.equal(report.status, listed === undefined ? 'failed' : 'verified', `${where}: ${report.summary}`);
+          if (listed === undefined) assert.equal(report.firstFailure?.check, 'upgradeTarget', where);
+        }
+        for (const amount of vector.amounts) {
+          const boostStep = marketStepFor(edition, vector.heldSlotIndex, amount.targetSlotIndex, rate);
+          for (const b of [amount.boostCents - 1, amount.boostCents, amount.boostCents + 1].filter((c) => c >= 1)) {
+            const decision = boostDecision(boostStep, BigInt(b));
+            const reaches = boostStep.stakedCents + BigInt(b) >= boostStep.targetCents;
+            const chance = reaches ? 999_999 : boostChancePpm(boostStep, BigInt(b));
+            const report = await step(vector, amount.targetSlotIndex, chance, b);
+            const where = `${family.id}/${vector.id}, ${b} cents on slot ${amount.targetSlotIndex}`;
+            assert.equal(report.status, decision.decision === 'accepted' ? 'verified' : 'failed', `${where}: the engine says ${decision.decision}, the step check says ${report.summary}`);
+            if (decision.decision === 'refused') assert.equal(report.firstFailure?.check, 'boostAmount', where);
+          }
+        }
+      }
+    });
+  }
+});
+
 const CATALOGUE = FIXTURE.catalogueDraw;
 
 interface CatalogueKeyVector {
@@ -2231,8 +2533,8 @@ describe('catalogue draw version 1: a round that fails two checks gets the first
 });
 
 /** The lists a family or a case may carry, each asserted by a loop above. Any other list is a new kind of vector. */
-const FAMILY_LISTS = new Set(['slots', 'queries', 'cases', 'steps']);
-const CASE_LISTS = new Set(['amounts', 'keyPoints', 'keys']);
+const FAMILY_LISTS = new Set(['slots', 'queries', 'cases', 'steps', 'edges']);
+const CASE_LISTS = new Set(['amounts', 'keyPoints', 'keys', 'targets']);
 /** The objects a family may carry, each asserted above (a catalogue family's least Moonshot stake). */
 const FAMILY_OBJECTS = new Set(['leastChance']);
 /** The lists a body with families may carry next to them, each asserted above. */
@@ -2241,8 +2543,15 @@ const SECTION_LISTS = new Set(['families', 'publishItems']);
 interface AnyFamily {
   id: string;
   queries?: unknown[];
-  cases?: { id: string; amounts?: { boostCents: number }[]; keyPoints?: number[]; keys?: { points: number }[] }[];
+  cases?: {
+    id: string;
+    amounts?: { boostCents: number; targetSlotIndex?: number }[];
+    keyPoints?: number[];
+    keys?: { points: number }[];
+    targets?: { targetSlotIndex: number }[];
+  }[];
   steps?: { id: string }[];
+  edges?: unknown[];
   leastChance?: unknown;
 }
 
@@ -2289,11 +2598,19 @@ function expectedVectorIds(fixture: Record<string, unknown>): string[] {
             ...(f.queries ?? []).map((_, i) => `${where}/query-${i}`),
             ...(f.cases ?? []).flatMap((c) => [
               `${where}/${c.id}`,
-              ...(c.amounts ?? []).map((amount) => `${where}/${c.id}/amount-${amount.boostCents}`),
+              // A version 5 case lists its targets, and names the target of each amount, so an amount is kept apart
+              // from the same amount on another target.
+              ...(c.targets ?? []).map((t) => `${where}/${c.id}/target-${t.targetSlotIndex}`),
+              ...(c.amounts ?? []).map((amount) =>
+                amount.targetSlotIndex === undefined
+                  ? `${where}/${c.id}/amount-${amount.boostCents}`
+                  : `${where}/${c.id}/target-${amount.targetSlotIndex}/amount-${amount.boostCents}`,
+              ),
               // A version 4 case names its key points; a catalogue case carries only its keys, each with its points.
               ...(c.keyPoints ?? (c.keys ?? []).map((k) => k.points)).map((p) => `${where}/${c.id}/key-${p}`),
             ]),
             ...(f.steps ?? []).map((step) => `${where}/${step.id}`),
+            ...(f.edges ?? []).map((_, i) => `${where}/edge-${i}`),
             ...(f.leastChance !== undefined ? [`${where}/leastChance`] : []),
           ];
         })];
@@ -2362,6 +2679,28 @@ describe('the completeness check fails closed (KAN-1569 plan v1.1 T2)', () => {
     assert.throws(() => checkEveryVectorAsserted(doctor((c) => { c.families[5].leastChance = c.families[0].leastChance; }), reached));
     assert.throws(() => checkEveryVectorAsserted(doctor((c) => { c.refusedItems = [1]; }), reached), /carries the list 'refusedItems'/);
     assert.throws(() => checkEveryVectorAsserted(doctor((c) => { c.families[0].mostChance = {}; }), reached), /carries the object 'mostChance'/);
+  });
+
+  it('refuses a version 5 family skipped, and an edge, target or amount left unasserted', () => {
+    // A ledger with one whole family of upgradeMarketStep missing: the family was never asserted.
+    for (const family of MARKET_STEP.families as { id: string }[]) {
+      const prefix = `upgradeMarketStep/${family.id}`;
+      const skipped = new Set([...reached].filter((id) => id !== prefix && !id.startsWith(`${prefix}/`)));
+      assert.throws(() => checkEveryVectorAsserted(FIXTURE, skipped), Error, `skipping ${family.id} is refused`);
+    }
+    const doctor = (change: (copy: typeof MARKET_STEP) => void) => {
+      const copy = structuredClone(MARKET_STEP);
+      change(copy);
+      return withBody('upgradeMarketStep', copy);
+    };
+    assert.throws(() => checkEveryVectorAsserted(doctor((c) => c.families[4].edges.push(c.families[4].edges[0])), reached));
+    assert.throws(() => checkEveryVectorAsserted(doctor((c) => c.families[0].cases[0].targets.push({ ...c.families[0].cases[0].targets[0], targetSlotIndex: 7 })), reached));
+    assert.throws(() => checkEveryVectorAsserted(doctor((c) => c.families[0].cases[0].amounts.push({ ...c.families[0].cases[0].amounts[0], boostCents: 3 })), reached));
+    assert.throws(() => checkEveryVectorAsserted(doctor((c) => { c.families[0].cases[0].openings = [1]; }), reached), /carries the list 'openings'/);
+    // One amount on two targets is two vectors, not one id twice.
+    const ids = expectedVectorIds(FIXTURE);
+    assert.ok(ids.includes('upgradeMarketStep/market-box-c-9400/held-40-40/target-1/amount-1'));
+    assert.ok(ids.includes('upgradeMarketStep/market-box-c-9400/held-40-40/target-2/amount-1'));
   });
 
   it('refuses two vectors with one id', () => {
