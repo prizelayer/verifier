@@ -1,13 +1,13 @@
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 65c17d6..44ff041 100644
+index 25f8345..6c0c229 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -827,7 +827,7 @@ export function upgradeChancePpm(
+@@ -996,7 +996,7 @@ function stepChance(stakedCents: bigint, targetCents: bigint, rateBps: number, r
    }
-   const numerator = BigInt(rateBps) * BigInt(PPM_TOTAL) * currentCents;
-   const denominator = 10_000n * nextCents;
--  return Number(roundsUp ? (numerator + denominator - 1n) / denominator : numerator / denominator);
-+  return Number(roundsUp ? (numerator + denominator - 1n) / denominator : (numerator + denominator / 2n) / denominator);
+   const numerator = BigInt(rateBps) * BigInt(PPM_TOTAL) * stakedCents;
+   const denominator = 10_000n * targetCents;
+-  return roundsUp ? (numerator + denominator - 1n) / denominator : numerator / denominator;
++  return roundsUp ? (numerator + denominator - 1n) / denominator : (numerator + denominator / 2n) / denominator;
  }
  
  /**

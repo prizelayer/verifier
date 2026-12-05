@@ -981,12 +981,22 @@ export function upgradeChancePpm(
   if (currentCents <= 0n || nextCents <= currentCents) {
     throw new Error(`a step needs 0 < current < next, was ${currentCents} → ${nextCents}`);
   }
+  return Number(stepChance(currentCents, nextCents, rateBps, roundsUp));
+}
+
+/**
+ * `rateBps / 10 000 × 1 000 000 × staked / target` ppm, rounded up when `roundsUp`, else down: the one formula of
+ * every version's chance, so that a version reads its rounding from its own row and no version keeps a second copy
+ * of the maths. Each caller checks its own values first: before version 5 the target must be worth more than the
+ * value staked, and on version 5 it need not be.
+ */
+function stepChance(stakedCents: bigint, targetCents: bigint, rateBps: number, roundsUp: boolean): bigint {
   if (!Number.isInteger(rateBps) || rateBps < 1 || rateBps > 10_000) {
     throw new Error(`a step return is an integer in [1, 10000] bps, was ${rateBps}`);
   }
-  const numerator = BigInt(rateBps) * BigInt(PPM_TOTAL) * currentCents;
-  const denominator = 10_000n * nextCents;
-  return Number(roundsUp ? (numerator + denominator - 1n) / denominator : numerator / denominator);
+  const numerator = BigInt(rateBps) * BigInt(PPM_TOTAL) * stakedCents;
+  const denominator = 10_000n * targetCents;
+  return roundsUp ? (numerator + denominator - 1n) / denominator : numerator / denominator;
 }
 
 /**
@@ -1024,12 +1034,7 @@ function chanceUnder(rule: UpgradeRule, rateBps: number, stakedCents: bigint, ta
   if (stakedCents <= 0n || targetCents <= 0n) {
     throw new Error(`a step needs a value staked and a target above 0 cents, was ${stakedCents} → ${targetCents}`);
   }
-  if (!Number.isInteger(rateBps) || rateBps < 1 || rateBps > 10_000) {
-    throw new Error(`a step return is an integer in [1, 10000] bps, was ${rateBps}`);
-  }
-  const numerator = BigInt(rateBps) * BigInt(PPM_TOTAL) * stakedCents;
-  const denominator = 10_000n * targetCents;
-  const chance = (numerator + denominator - 1n) / denominator;
+  const chance = stepChance(stakedCents, targetCents, rateBps, rule.roundsUp);
   if (chance >= BigInt(PPM_TOTAL)) {
     throw new Error(`${stakedCents} cents staked for ${targetCents} gives a chance of ${chance} ppm, which is no step`);
   }
