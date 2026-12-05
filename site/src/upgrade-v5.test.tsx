@@ -166,12 +166,48 @@ describe("a refused amount in version 5's words (KAN-2060)", () => {
   })
 })
 
+describe("version 5 says the item chosen is worth more in buy-back value (KAN-2060)", () => {
+  // A target is listed by its buy-back value and may be worth less than the market value given up: on box 9431,
+  // 41.00 against 42.00. Written out, not taken from the table.
+  it("in its target lines, card 2's first paragraph, its rule and its checks paragraph", () => {
+    const checks = upgradeWords(5).checks(9431, undefined)
+    expect(checks.ok.upgradeTarget).toBe(
+      "The item you chose is worth more in buy-back value than the item you gave up, at a chance of 0.10% or more with no amount, and the house rule allows the item you gave up.",
+    )
+    expect(checks.fail.upgradeTarget).toBe(
+      "The item you chose is not one this upgrade allows: it must be worth more in buy-back value than the item you gave up, at a chance of 0.10% or more with no amount, and the house rule must allow the item you gave up. An amount recorded with the upgrade does not change this.",
+    )
+    const text = upgradeWords(5).step2(9431, undefined).text
+    expect(text[0]).toBe(
+      "An upgrade gives up the item you hold for a chance at an item worth more in buy-back value in the same box: the item you chose, not only the next one up.",
+    )
+    expect(UPGRADE_V5_WORDS.rule).toContain(
+      "On this version the chance counts the item you give up at its market value, and the item you could win at its buy-back value; the items you may choose are those worth more in buy-back value than the item you give up. ",
+    )
+    expect(UPGRADE_V5_WORDS.checksParagraph).toContain(
+      "that the item offered is one in the same box worth more in buy-back value than the item given up, and that the house rule allows the item given up.",
+    )
+    for (const line of [...text, checks.ok.upgradeTarget, checks.fail.upgradeTarget]) expect(line).not.toMatch(/a more valuable|worth more than the item/)
+  })
+
+  it("leaves versions 3 and 4 as they were", () => {
+    const first = "An upgrade gives up the item you hold for a chance at a more valuable item in the same box: the item you chose, not only the next one up."
+    expect(upgradeWords(3).step2(9400, undefined).text[0]).toBe(first)
+    expect(upgradeWords(4).step2(9400, 2128).text[0]).toBe(first)
+    expect(upgradeWords(4).checks(9400, undefined).ok.upgradeTarget).toBe(
+      "The item you chose is worth more than the item you gave up, at a chance of 0.10% or more with no amount.",
+    )
+  })
+})
+
 describe("a version 5 step on the page (KAN-2060)", () => {
   it("passes Ana's step with 21.28 recorded, and names the market value first in the row of the item given up (AC5)", async () => {
     // ADR-KAN-1154 §11.3: 40.40 at market for 200.00 at 94.00 %, 21.28 recorded: 289 896 ppm.
     await openStep(BOX_C, v5Step(0, 1, 289896, { boostCents: "2128" }), "PASS")
     expect(gaveUp()).toBe("slot 0, counted at market value 4040 cents (buy-back value 4000 cents)")
     expect(document.querySelector("[data-gave-up]")?.previousElementSibling?.textContent).toBe("You gave up")
+    expect(card(2)).toContain(UPGRADE_V5_WORDS.firstParagraph)
+    expect(card(2)).not.toContain(upgradeWords(3).step2(9400, undefined).text[0])
     expect(card(2)).toContain(UPGRADE_V5_WORDS.rule)
     expect(card(2)).toContain(UPGRADE_V4_WORDS.casinoLimits)
     expect(card(2)).not.toContain(UPGRADE_V4_WORDS.rule)

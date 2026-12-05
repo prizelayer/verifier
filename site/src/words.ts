@@ -908,7 +908,7 @@ export const UPGRADE_V5_WORDS = {
       ok: {
         engineVersion: "The box uses version 5 of the upgrade rules, a version this page checks.",
         upgradeTarget:
-          "The item you chose is worth more than the item you gave up, at a chance of 0.10% or more with no amount, and the house rule allows the item you gave up.",
+          "The item you chose is worth more in buy-back value than the item you gave up, at a chance of 0.10% or more with no amount, and the house rule allows the item you gave up.",
         upgradeChance:
           amountCents === undefined
             ? `The chance is this box's upgrade rate${rate} times the market value of the item you gave up, divided by the value offered, rounded up to a millionth.`
@@ -920,27 +920,34 @@ export const UPGRADE_V5_WORDS = {
       },
       fail: {
         upgradeTarget:
-          "The item you chose is not one this upgrade allows: it must be worth more than the item you gave up, at a chance of 0.10% or more with no amount, and the house rule must allow the item you gave up. An amount recorded with the upgrade does not change this.",
+          "The item you chose is not one this upgrade allows: it must be worth more in buy-back value than the item you gave up, at a chance of 0.10% or more with no amount, and the house rule must allow the item you gave up. An amount recorded with the upgrade does not change this.",
       },
     }
   },
 
-  /** Card 2: version 4's title and source line, version 3's first paragraph, then the version 5 rule. */
+  /** Card 2: version 4's title and source line, version 5's first paragraph, then the version 5 rule. */
   step2: (rateBps: number | undefined, amountCents: number | undefined): { title: string; text: readonly string[]; source: string } => {
     const v4 = UPGRADE_V4_WORDS.step2(rateBps, amountCents)
     return {
       title: v4.title,
-      text: [UPGRADE_V3_WORDS.step2(rateBps).text[0], UPGRADE_V5_WORDS.rule, UPGRADE_V5_WORDS.checksParagraph, UPGRADE_V4_WORDS.casinoLimits],
+      text: [UPGRADE_V5_WORDS.firstParagraph, UPGRADE_V5_WORDS.rule, UPGRADE_V5_WORDS.checksParagraph, UPGRADE_V4_WORDS.casinoLimits],
       source: v4.source,
     }
   },
 
+  /**
+   * Card 2's first paragraph: version 3's, which says "a more valuable item". On version 5 a target is listed by
+   * its buy-back value and may be worth less than the market value given up, which card 2 shows beside it.
+   */
+  firstParagraph:
+    "An upgrade gives up the item you hold for a chance at an item worth more in buy-back value in the same box: the item you chose, not only the next one up.",
+
   /** The rule, with ADR-KAN-1154 §11.3's example: 40.40 at market (40.00 buy-back) for 200.00 at 94.00 %. */
-  rule: "On this version the chance counts the item you give up at its market value, and the item you could win at its buy-back value. The chance is the upgrade rate times the sum of the market value of the item you give up and any amount recorded, divided by the value you could win, rounded up to a millionth. An item may be given up only when the upgrade rate times its market value is at most 99.90 % of its buy-back value: this is the house rule, and an item that fails it has no upgrade. An amount from 0.01 EUR may be recorded as long as the market value plus the amount is less than the value you could win, and the last cent of the amount must raise the chance. On a box whose upgrade rate is 94.00 %, giving up an item worth 40.40 at market and 40.00 in buy-back for a chance at 200.00 is an 18.98% chance, and 28.98% with an amount of 21.28.",
+  rule: "On this version the chance counts the item you give up at its market value, and the item you could win at its buy-back value; the items you may choose are those worth more in buy-back value than the item you give up. The chance is the upgrade rate times the sum of the market value of the item you give up and any amount recorded, divided by the value you could win, rounded up to a millionth. An item may be given up only when the upgrade rate times its market value is at most 99.90 % of its buy-back value: this is the house rule, and an item that fails it has no upgrade. An amount from 0.01 EUR may be recorded as long as the market value plus the amount is less than the value you could win, and the last cent of the amount must raise the chance. On a box whose upgrade rate is 94.00 %, giving up an item worth 40.40 at market and 40.00 in buy-back for a chance at 200.00 is an 18.98% chance, and 28.98% with an amount of 21.28.",
 
   /** What the browser checks on version 5: version 4's paragraph, with the market value and the house rule. */
   checksParagraph:
-    "Your browser checks that the box is an upgrade box, that its chances match their fingerprint, that the item offered is a more valuable one in the same box, and that the house rule allows the item given up. It checks that the chance is the box's upgrade rate times the sum of the market value of the item given up and the amount recorded, divided by the value of the item offered. The chance is rounded up to a millionth. It checks that the amount is within the limits of the upgrade rules. Your browser works out the upgrade rate itself, from the box's chances and its price: it is the box's return, rounded down to 0.01 %, and at most 99.90 %. There is no upgrade below a 0.10% chance with no amount. There is no limit on upgrades in a row: a chain ends at the most valuable prize of the box.",
+    "Your browser checks that the box is an upgrade box, that its chances match their fingerprint, that the item offered is one in the same box worth more in buy-back value than the item given up, and that the house rule allows the item given up. It checks that the chance is the box's upgrade rate times the sum of the market value of the item given up and the amount recorded, divided by the value of the item offered. The chance is rounded up to a millionth. It checks that the amount is within the limits of the upgrade rules. Your browser works out the upgrade rate itself, from the box's chances and its price: it is the box's return, rounded down to 0.01 %, and at most 99.90 %. There is no upgrade below a 0.10% chance with no amount. There is no limit on upgrades in a row: a chain ends at the most valuable prize of the box.",
 
   /**
    * The failure line of a refused amount: version 4's, except when the amount reaches the target. Version 4's
