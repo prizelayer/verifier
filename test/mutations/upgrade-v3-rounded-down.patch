@@ -1,13 +1,13 @@
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 34fe365..8c7185e 100644
+index 396445a..c1e9312 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -802,7 +802,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
+@@ -840,7 +840,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
      stepRtpBps: null,
      stepRtpCapBps: UPGRADE_STEP_RTP_CAP_BPS,
      stepRtpFloorBps: UPGRADE_STEP_RTP_FLOOR_BPS,
 -    roundsUp: true,
 +    roundsUp: false,
      boosts: false,
+     stakesAtMarket: false,
    }),
-   Object.freeze({

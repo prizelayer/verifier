@@ -3,11 +3,11 @@ Killer: test/upgrade-v4.test.ts "verifies 1,000.01 EUR on 40 to 2,000 EUR at 483
 Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 34fe365..7c79e39 100644
+index 396445a..36b9eba 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -1269,6 +1269,7 @@ export function boostStepLimits(step: BoostStep, boostCents: bigint): BoostLimit
-   if (step.stakedCents + boostCents >= step.targetCents) return { ok: false, limit: 'reachesTarget' };
+@@ -1394,6 +1394,7 @@ export function boostStepLimits(step: BoostStep, boostCents: bigint): BoostLimit
+   if (reachesTarget(step, rule, boostCents)) return { ok: false, limit: 'reachesTarget' };
    const chancePpm = boostChancePpm(step, boostCents);
    if (boostCents === 0n) return { ok: true, chancePpm };
 +  if (boostCents > 100_000n) return { ok: false, limit: 'lastCent', chancePpm };

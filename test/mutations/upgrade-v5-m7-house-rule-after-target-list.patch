@@ -1,0 +1,26 @@
+KAN-2060 PR-V planted bug M5-7: The house rule is read after the target list, so the chances of a slot it refuses are computed first.
+Killer: test/upgrade-v5.test.ts "is read before any chance: a slot worth far more at market than a target has no list, never an error (M5-7)" and "fails a step from a slot that may not be staked at the target, by name (M5-7)".
+Refs: KAN-2060 plan v1 P12 (Jira 39493, 39497)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 396445a..85285c0 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1117,7 +1117,7 @@ function targetsFor(edition: UpgradeEditionOdds, slotIndex: number, rule: Upgrad
+     );
+   // Version 5: the house rule is read after "nothing is worth more" and before the list, so a slot that fails
+   // it has no target at all, and no chance is computed for it (its market value may pass a target's value).
+-  if (higher.length === 0 || !stakeableUnder(rule, rate, held)) return [];
++  if (higher.length === 0) return [];
+   const staked = stakedValueOf(held, rule);
+   if (staked <= 0n) return [];
+   const targets: UpgradeOffer[] = [];
+@@ -1126,7 +1126,7 @@ function targetsFor(edition: UpgradeEditionOdds, slotIndex: number, rule: Upgrad
+     if (chancePpm < rule.minChancePpm) break;
+     targets.push({ targetSlotIndex: slot.slotIndex, chancePpm });
+   }
+-  return targets;
++  return stakeableUnder(rule, rate, held) ? targets : [];
+ }
+ 
+ /**

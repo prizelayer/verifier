@@ -3,11 +3,11 @@ Killer: test/upgrade-v4.test.ts "verifies both sides of the old 50 % cap as reco
 Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 34fe365..d092437 100644
+index 396445a..75c8b81 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -1269,6 +1269,7 @@ export function boostStepLimits(step: BoostStep, boostCents: bigint): BoostLimit
-   if (step.stakedCents + boostCents >= step.targetCents) return { ok: false, limit: 'reachesTarget' };
+@@ -1394,6 +1394,7 @@ export function boostStepLimits(step: BoostStep, boostCents: bigint): BoostLimit
+   if (reachesTarget(step, rule, boostCents)) return { ok: false, limit: 'reachesTarget' };
    const chancePpm = boostChancePpm(step, boostCents);
    if (boostCents === 0n) return { ok: true, chancePpm };
 +  if (chancePpm > 500_000) return { ok: false, limit: 'lastCent', chancePpm };

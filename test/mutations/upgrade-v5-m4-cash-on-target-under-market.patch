@@ -1,0 +1,17 @@
+KAN-2060 PR-V planted bug M5-4: A target worth no more than the market value staked takes cash: an amount on it no longer reaches the target.
+Killer: test/upgrade-v5.test.ts "takes no cash: its highest amount is 0 ... (M5-4)" and "verifies the step with no amount, and fails one cent recorded with it on the amount (M5-4)"; test/vectors.test.ts "the step check of version 5 accepts exactly the steps the engine allows" (market-target-under-market-9431, 1 cent on slot 1).
+Refs: KAN-2060 plan v1 P12 (Jira 39493, 39497)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 396445a..002c30c 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1236,7 +1236,7 @@ export function boostChancePpm(step: BoostStep, boostCents: bigint): number {
+  * Refs: KAN-2060, ADR-KAN-1154 amendment 11 §11.2 points 4 and 5
+  */
+ function reachesTarget(step: BoostStep, rule: UpgradeRule, boostCents: bigint): boolean {
+-  if (rule.stakesAtMarket && boostCents === 0n) return false;
++  if (rule.stakesAtMarket && (boostCents === 0n || step.targetCents <= step.stakedCents)) return false;
+   return step.stakedCents + boostCents >= step.targetCents;
+ }
+ 

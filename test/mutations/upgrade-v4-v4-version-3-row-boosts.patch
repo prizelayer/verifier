@@ -3,15 +3,15 @@ Killer: test/upgrade-v4.test.ts "fails an amount on a version 3 step (M-V1)" and
 Refs: KAN-1569 plan-limits v1 PR-V, v1.1 delta points 3 to 5
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 34fe365..9acc0cc 100644
+index 396445a..e0005c8 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -803,7 +803,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
+@@ -841,7 +841,7 @@ export const UPGRADE_RULES: readonly UpgradeRule[] = Object.freeze([
      stepRtpCapBps: UPGRADE_STEP_RTP_CAP_BPS,
      stepRtpFloorBps: UPGRADE_STEP_RTP_FLOOR_BPS,
      roundsUp: true,
 -    boosts: false,
 +    boosts: true,
+     stakesAtMarket: false,
    }),
    Object.freeze({
-     engineVersion: 4,

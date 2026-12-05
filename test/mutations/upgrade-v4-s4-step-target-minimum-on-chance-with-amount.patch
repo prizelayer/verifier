@@ -3,10 +3,10 @@ Killer: test/upgrade-v4.test.ts "fails 0.01 EUR on 5.00 to 4,654.66 EUR: the tar
 Refs: KAN-1569 plan v1.1 section 4
 
 diff --git a/src/verifier.ts b/src/verifier.ts
-index 53eb962..3315c69 100644
+index 396445a..31f5e46 100644
 --- a/src/verifier.ts
 +++ b/src/verifier.ts
-@@ -998,7 +998,7 @@ export function upgradeTargets(edition: UpgradeEditionOdds, slotIndex: number, e
+@@ -1094,7 +1094,7 @@ export function upgradeTargets(edition: UpgradeEditionOdds, slotIndex: number, e
  }
  
  /** {@link upgradeTargets} under a rule already chosen. */
@@ -15,19 +15,19 @@ index 53eb962..3315c69 100644
    if (!rule.jumps) {
      const offer = offerFor(edition, slotIndex, rule);
      return offer === null ? [] : [offer];
-@@ -1022,7 +1022,10 @@ function targetsFor(edition: UpgradeEditionOdds, slotIndex: number, rule: Upgrad
+@@ -1123,7 +1123,10 @@ function targetsFor(edition: UpgradeEditionOdds, slotIndex: number, rule: Upgrad
    const targets: UpgradeOffer[] = [];
    for (const slot of higher) {
-     const chancePpm = upgradeChancePpm(current, slot.requiredBuyBackValueCents, rate, rule.roundsUp);
+     const chancePpm = chanceUnder(rule, rate, staked, slot.requiredBuyBackValueCents);
 -    if (chancePpm < rule.minChancePpm) break;
-+    const minimumOn = current + boostCents < slot.requiredBuyBackValueCents
-+      ? upgradeChancePpm(current + boostCents, slot.requiredBuyBackValueCents, rate, rule.roundsUp)
++    const minimumOn = staked + boostCents < slot.requiredBuyBackValueCents
++      ? chanceUnder(rule, rate, staked + boostCents, slot.requiredBuyBackValueCents)
 +      : chancePpm;
 +    if (minimumOn < rule.minChancePpm) break;
      targets.push({ targetSlotIndex: slot.slotIndex, chancePpm });
    }
    return targets;
-@@ -1034,9 +1037,9 @@ function targetsFor(edition: UpgradeEditionOdds, slotIndex: number, rule: Upgrad
+@@ -1135,9 +1138,9 @@ function targetsFor(edition: UpgradeEditionOdds, slotIndex: number, rule: Upgrad
   * slot fails on the target. Versions 2 and 3: the entry of {@link upgradeTargets} for the named slot, so a
   * slot of the box worth more, at the version's minimum or above.
   */
@@ -39,7 +39,7 @@ index 53eb962..3315c69 100644
  }
  
  /** Why a step has no fair chance, in the words the reports use: version 1 names the staked slot alone. */
-@@ -2349,7 +2352,7 @@ async function verifyStepChecked(input: UpgradeStepInput, options: UpgradeStepOp
+@@ -2481,7 +2484,7 @@ async function verifyStepChecked(input: UpgradeStepInput, options: UpgradeStepOp
        rate = attempt(() => stepRate(input.edition, rule));
        if (rate.ok) {
          trace.stepRateBps = rate.value;

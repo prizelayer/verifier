@@ -1,0 +1,17 @@
+KAN-2060 PR-V planted bug M5-5: The decision on an amount skips the lost-cent rule on version 5.
+Killer: test/vectors.test.ts "every version 5 case, from its box" (upgradeMarketStep/market-lost-cent-9300: 1, 2 and 10 cents are boost_cent_lost); test/upgrade-v5.test.ts "refuses a last cent that raises nothing ... (M5-5)".
+Refs: KAN-2060 plan v1 P12 (Jira 39493, 39497)
+
+diff --git a/src/verifier.ts b/src/verifier.ts
+index 396445a..db842d2 100644
+--- a/src/verifier.ts
++++ b/src/verifier.ts
+@@ -1327,7 +1327,7 @@ export function boostDecision(step: BoostStep, boostCents: bigint, limits?: Boos
+   const max = boostMaxCents(step, limits);
+   if (boostCents > max) return { decision: 'refused', refusal: 'boost_too_high', boostMaxCents: max };
+   const chancePpm = boostChancePpm(step, boostCents);
+-  if (chancePpm <= boostChancePpm(step, boostCents - 1n)) {
++  if (step.engineVersion !== 5 && chancePpm <= boostChancePpm(step, boostCents - 1n)) {
+     return { decision: 'refused', refusal: 'boost_cent_lost', boostMaxCents: max };
+   }
+   // The limits that only rise with the amount hold at max, so they hold here; checked again because an
