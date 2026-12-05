@@ -19,6 +19,7 @@ import {
   UPGRADE_MAX_STEPS,
   UPGRADE_MIN_CHANCE_PPM,
   UPGRADE_RULES,
+  UPGRADE_STAKE_RETURN_CAP_BPS,
   UPGRADE_STEP_RTP_BPS,
   boostChancePpm,
   boostDecision,
@@ -55,6 +56,7 @@ import {
   stepTable,
   upgradeChancePpm,
   upgradeRule,
+  upgradeStakeable,
   upgradeStepRateBps,
   upgradeTarget,
   upgradeTargets,
@@ -639,6 +641,105 @@ export async function runConformance(fixture) {
     }
   }
 
+  // --- version 5 of the upgrade engine: the staked slot at its market value, and the house rule (KAN-2060) ---
+  // The same recomputations as the version 5 blocks of test/vectors.test.ts: R from each family's buy-backs, then
+  // every case's house rule, targets, offer, highest amounts and decisions, every edge of the house rule, and
+  // one recorded step of every listed target through verifyUpgradeStep. Nothing written in a family is read for
+  // a number: the two values of the held slot come from the box.
+  const market = fixture.upgradeMarketStep;
+  const rule5 = upgradeRule(5);
+  for (const field of ['engineVersion', 'maxSteps', 'minChancePpm', 'offerMinChancePpm', 'stepRtpCapBps', 'stepRtpFloorBps']) {
+    eq(`upgradeMarketStep.constants.${field}`, market.constants[field], rule5?.[field]);
+  }
+  eq('upgradeMarketStep.constants.engineType', market.constants.engineType, UPGRADE_ENGINE_TYPE);
+  eq('upgradeMarketStep.constants.stakeReturnCapBps', market.constants.stakeReturnCapBps, UPGRADE_STAKE_RETURN_CAP_BPS);
+  eq('upgradeMarketStep.rule.stakesAtMarket', rule5?.stakesAtMarket, true);
+  for (const family of market.families) {
+    asserted.add(`upgradeMarketStep/${family.id}`);
+    if (family.edges !== undefined) {
+      family.edges.forEach((edge, i) => {
+        asserted.add(`upgradeMarketStep/${family.id}/edge-${i}`);
+        eq(`upgradeMarketStep:${family.id}/edge-${i}`,
+          upgradeStakeable(edge.rateBps, BigInt(edge.marketValueCents), BigInt(edge.buyBackValueCents)), edge.stakeable);
+      });
+      continue;
+    }
+    const edition = {
+      ...rateEdition(family, 5),
+      slots: family.slots.map((slot) => ({
+        slotIndex: slot.slotIndex,
+        probabilityPpm: slot.probabilityPpm,
+        requiredBuyBackValueCents: BigInt(slot.buyBackValueCents),
+        requiredMarketValueCents: BigInt(slot.marketValueCents),
+      })),
+    };
+    const sum = family.slots.reduce((acc, slot) => acc + BigInt(slot.probabilityPpm) * BigInt(slot.buyBackValueCents), 0n);
+    eq(`upgradeMarketStep:${family.id}.S`, typeof family.payoutTimesMillion === 'string' ? sum : 'S is not a string', family.payoutTimesMillion);
+    const boxBps = (10_000n * sum) / (BigInt(PPM_TOTAL) * BigInt(family.priceCents));
+    eq(`upgradeMarketStep:${family.id}.boxBps`, boxBps, family.boxBps);
+    const rate = upgradeStepRateBps(edition, 5);
+    eq(`upgradeMarketStep:${family.id}.rate`, rate, family.stepRtpBps);
+    const slotOf = (slotIndex) => edition.slots.find((slot) => slot.slotIndex === slotIndex);
+    const stepTo = (held, target) => ({
+      engineVersion: 5,
+      rateBps: rate,
+      stakedCents: slotOf(held).requiredMarketValueCents,
+      targetCents: slotOf(target).requiredBuyBackValueCents,
+    });
+    const fingerprint = await editionFingerprint(edition);
+    const v = (await derive(boostSeed, 'alice-seed', 3)).value;
+    for (const vector of family.cases) {
+      const where = `${family.id}/${vector.id}`;
+      asserted.add(`upgradeMarketStep/${where}`);
+      const label = `upgradeMarketStep:${where}`;
+      const held = slotOf(vector.heldSlotIndex);
+      eq(`${label}.buyBack`, held.requiredBuyBackValueCents, BigInt(vector.buyBackValueCents));
+      eq(`${label}.market`, held.requiredMarketValueCents, BigInt(vector.marketValueCents));
+      eq(`${label}.stakeable`, upgradeStakeable(rate, held.requiredMarketValueCents, held.requiredBuyBackValueCents), vector.stakeable);
+      eq(`${label}.targets`,
+        upgradeTargets(edition, vector.heldSlotIndex, 5).map((t) => `${t.targetSlotIndex}@${t.chancePpm}`).join(','),
+        vector.targets.map((t) => `${t.targetSlotIndex}@${t.chancePpm}`).join(','));
+      const offer = upgradeTarget(edition, vector.heldSlotIndex, 5);
+      eq(`${label}.offer`, offer === null ? `none:${vector.noOfferReason}` : `${offer.targetSlotIndex}@${offer.chancePpm}=${stepChanceText(offer.chancePpm)}`,
+        vector.offer === undefined ? `none:${vector.noOfferReason}` : `${vector.offer.targetSlotIndex}@${vector.offer.chancePpm}=${vector.offer.chanceCompact}`);
+      for (const target of vector.targets) {
+        asserted.add(`upgradeMarketStep/${where}/target-${target.targetSlotIndex}`);
+        const step = stepTo(vector.heldSlotIndex, target.targetSlotIndex);
+        eq(`${label}/target-${target.targetSlotIndex}.value`, step.targetCents, BigInt(target.targetBuyBackValueCents));
+        eq(`${label}/target-${target.targetSlotIndex}.chance`, `${boostChancePpm(step, 0n)}=${stepChanceText(boostChancePpm(step, 0n))}`,
+          `${target.chancePpm}=${target.chanceCompact}`);
+        eq(`${label}/target-${target.targetSlotIndex}.boostMaxCents`, boostMaxCents(step), BigInt(target.boostMaxCents));
+        // The step with no amount, recorded with its honest chance, verifies in this engine too.
+        const report = await verifyUpgradeStep({
+          serverSeedHex: fixture.upgradeBoostChance.serverSeedHex,
+          commitmentHex: fixture.upgradeBoostChance.commitmentHex,
+          clientSeed: 'alice-seed',
+          nonce: 3,
+          edition,
+          engineType: market.constants.engineType,
+          expected: {
+            editionFingerprint: fingerprint,
+            stakedSlotIndex: vector.heldSlotIndex,
+            targetSlotIndex: target.targetSlotIndex,
+            chancePpm: target.chancePpm,
+            chanceCompact: target.chanceCompact,
+            drawnPpmValue: v,
+            outcome: stepOutcome(v, target.chancePpm),
+            stepNo: 1,
+          },
+        });
+        eq(`${label}/target-${target.targetSlotIndex}.verifyUpgradeStep`, report.status, 'verified');
+      }
+      for (const amount of vector.amounts) {
+        asserted.add(`upgradeMarketStep/${where}/target-${amount.targetSlotIndex}/amount-${amount.boostCents}`);
+        const d = boostDecision(stepTo(vector.heldSlotIndex, amount.targetSlotIndex), BigInt(amount.boostCents));
+        const got = d.decision === 'accepted' ? `accepted@${d.chancePpm}=${stepChanceText(d.chancePpm)}` : `refused:${d.refusal}<=${d.boostMaxCents}`;
+        const want = amount.decision === 'accepted' ? `accepted@${amount.chancePpm}=${amount.chanceCompact}` : `refused:${amount.refusal}<=${amount.boostMaxCents}`;
+        eq(`${label}/target-${amount.targetSlotIndex}/amount-${amount.boostCents}`, got, want);
+      }
+    }
+  }
+
   // --- the catalogue draw, version 1: every round, its money limit, its keys, and control U on every item ---
   const cat = fixture.catalogueDraw;
   eq('catalogueDraw.engineType', CATALOGUE_ENGINE_TYPE, cat.constants.engineType);
@@ -725,7 +826,7 @@ export async function runConformance(fixture) {
       for (const family of families) {
         const where = `${key}/${family.id}`;
         for (const [list, value] of Object.entries(family)) {
-          if (Array.isArray(value) && !['slots', 'queries', 'cases', 'steps'].includes(list)) {
+          if (Array.isArray(value) && !['slots', 'queries', 'cases', 'steps', 'edges'].includes(list)) {
             failures.push(`family ${where} carries the list '${list}', which this browser pass never asserts`);
           }
           if (value !== null && typeof value === 'object' && !Array.isArray(value) && list !== 'leastChance') {
@@ -736,15 +837,22 @@ export async function runConformance(fixture) {
         (family.queries ?? []).forEach((_, i) => expected.push(`${where}/query-${i}`));
         for (const c of family.cases ?? []) {
           for (const [list, value] of Object.entries(c)) {
-            if (Array.isArray(value) && !['amounts', 'keyPoints', 'keys'].includes(list)) {
+            if (Array.isArray(value) && !['amounts', 'keyPoints', 'keys', 'targets'].includes(list)) {
               failures.push(`case ${where}/${c.id} carries the list '${list}', which this browser pass never asserts`);
             }
           }
           expected.push(`${where}/${c.id}`);
-          for (const amount of c.amounts ?? []) expected.push(`${where}/${c.id}/amount-${amount.boostCents}`);
+          // A version 5 case lists its targets and names the target of each amount, as in the Node suite.
+          for (const t of c.targets ?? []) expected.push(`${where}/${c.id}/target-${t.targetSlotIndex}`);
+          for (const amount of c.amounts ?? []) {
+            expected.push(amount.targetSlotIndex === undefined
+              ? `${where}/${c.id}/amount-${amount.boostCents}`
+              : `${where}/${c.id}/target-${amount.targetSlotIndex}/amount-${amount.boostCents}`);
+          }
           for (const p of c.keyPoints ?? (c.keys ?? []).map((k) => k.points)) expected.push(`${where}/${c.id}/key-${p}`);
         }
         for (const step of family.steps ?? []) expected.push(`${where}/${step.id}`);
+        (family.edges ?? []).forEach((_, i) => expected.push(`${where}/edge-${i}`));
         if (family.leastChance !== undefined) expected.push(`${where}/leastChance`);
       }
       continue;

@@ -121,20 +121,23 @@ describe('upgrade target', () => {
 });
 
 describe('the version table (KAN-1567)', () => {
-  it('knows versions 1, 2, 3 and 4, each with its own rule, and nothing else', () => {
+  it('knows versions 1, 2, 3, 4 and 5, each with its own rule, and nothing else', () => {
     assert.deepEqual(UPGRADE_RULES, [
-      { engineVersion: 1, minChancePpm: 100_000, offerMinChancePpm: 100_000, jumps: false, maxSteps: 3, stepRtpBps: 10_000, stepRtpCapBps: null, stepRtpFloorBps: null, roundsUp: false, boosts: false },
-      { engineVersion: 2, minChancePpm: 10_000, offerMinChancePpm: 100_000, jumps: true, maxSteps: 3, stepRtpBps: 10_000, stepRtpCapBps: null, stepRtpFloorBps: null, roundsUp: false, boosts: false },
+      { engineVersion: 1, minChancePpm: 100_000, offerMinChancePpm: 100_000, jumps: false, maxSteps: 3, stepRtpBps: 10_000, stepRtpCapBps: null, stepRtpFloorBps: null, roundsUp: false, boosts: false, stakesAtMarket: false },
+      { engineVersion: 2, minChancePpm: 10_000, offerMinChancePpm: 100_000, jumps: true, maxSteps: 3, stepRtpBps: 10_000, stepRtpCapBps: null, stepRtpFloorBps: null, roundsUp: false, boosts: false, stakesAtMarket: false },
       // Version 3 (ADR-KAN-1154 amendment 8 §8.2): no fixed return, the box's own rate between 9300 and 9990,
       // rounded up; 0.1 % for a named target and the single offer; no limit on steps.
-      { engineVersion: 3, minChancePpm: 1_000, offerMinChancePpm: 1_000, jumps: true, maxSteps: null, stepRtpBps: null, stepRtpCapBps: 9_990, stepRtpFloorBps: 9_300, roundsUp: true, boosts: false },
+      { engineVersion: 3, minChancePpm: 1_000, offerMinChancePpm: 1_000, jumps: true, maxSteps: null, stepRtpBps: null, stepRtpCapBps: 9_990, stepRtpFloorBps: 9_300, roundsUp: true, boosts: false, stakesAtMarket: false },
       // Version 4 (ADR-KAN-1154 amendments 9 and 10): version 3's rule, plus an amount a step may record, from
       // 1 cent, with no fixed limit: the value staked plus the amount stays under the target's value.
-      { engineVersion: 4, minChancePpm: 1_000, offerMinChancePpm: 1_000, jumps: true, maxSteps: null, stepRtpBps: null, stepRtpCapBps: 9_990, stepRtpFloorBps: 9_300, roundsUp: true, boosts: true },
+      { engineVersion: 4, minChancePpm: 1_000, offerMinChancePpm: 1_000, jumps: true, maxSteps: null, stepRtpBps: null, stepRtpCapBps: 9_990, stepRtpFloorBps: 9_300, roundsUp: true, boosts: true, stakesAtMarket: false },
+      // Version 5 (ADR-KAN-1154 amendment 11): version 4's rule, with the staked slot counted at its market
+      // value under the house rule.
+      { engineVersion: 5, minChancePpm: 1_000, offerMinChancePpm: 1_000, jumps: true, maxSteps: null, stepRtpBps: null, stepRtpCapBps: 9_990, stepRtpFloorBps: 9_300, roundsUp: true, boosts: true, stakesAtMarket: true },
     ]);
     assert.equal(UPGRADE_JUMP_MIN_CHANCE_PPM, 10_000);
     assert.equal(upgradeRule(1)?.minChancePpm, UPGRADE_MIN_CHANCE_PPM);
-    assert.equal(upgradeRule(5), undefined);
+    assert.equal(upgradeRule(6), undefined);
     assert.equal(upgradeRule(0), undefined);
   });
 
@@ -178,7 +181,7 @@ describe('upgrade targets', () => {
   });
 
   it('refuses a version it does not check, and a slot that is not in the edition', () => {
-    assert.throws(() => upgradeTargets(WORKED, 0, 5), /version 5 of the upgrade engine is not one this library checks/);
+    assert.throws(() => upgradeTargets(WORKED, 0, 6), /version 6 of the upgrade engine is not one this library checks/);
     assert.throws(() => upgradeTargets(WORKED, 4, 2), /slot 4 is not in the edition/);
     assert.throws(() => upgradeTargets(WORKED, 4, 1), /slot 4 is not in the edition/);
   });
