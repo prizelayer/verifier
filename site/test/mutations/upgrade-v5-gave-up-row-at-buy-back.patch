@@ -1,0 +1,13 @@
+diff --git a/site/src/upgradeSteps.tsx b/site/src/upgradeSteps.tsx
+index 7f922c9..64fc165 100644
+--- a/site/src/upgradeSteps.tsx
++++ b/site/src/upgradeSteps.tsx
+@@ -165,7 +165,7 @@ function StepValues({ step, report, input }: Props & { step: StepNumber }) {
+                 <th scope="row" className="text-left font-medium">You gave up</th>
+                 {/* On version 5 the chance counts the market value, so the row names it first (KAN-2060 AC5). */}
+                 <td data-gave-up>
+-                  {staked && upgradeRule(input.edition.engineVersion)?.stakesAtMarket === true ? (
++                  {staked && upgradeRule(input.edition.engineVersion)?.stakesAtMarket === false ? (
+                     UPGRADE_V5_WORDS.gaveUp(input.expected.stakedSlotIndex, staked.requiredMarketValueCents, staked.requiredBuyBackValueCents)
+                   ) : (
+                     <>
