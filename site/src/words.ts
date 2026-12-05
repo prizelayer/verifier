@@ -1,4 +1,4 @@
-import { UPGRADE_V3_CAVEATS, UPGRADE_V4_CAVEATS, upgradeRule, type Check, type CheckName, type UpgradeStepCheckName } from "@verifier"
+import { UPGRADE_V3_CAVEATS, UPGRADE_V4_CAVEATS, UPGRADE_V5_CAVEATS, upgradeRule, type Check, type CheckName, type UpgradeStepCheckName } from "@verifier"
 
 /** The four steps, in the words a player reads. Step 1 and step 2 never say when a value was published. */
 export const STEPS = [
@@ -407,10 +407,11 @@ export const UPGRADE_CHECK_WORDS: Record<UpgradeStepName, string> = {
 /** What each step check means when it does not match. */
 /**
  * KAN-1751 (listed in UPGRADE_V3_WORDS). One of the two sentences for a version this page does not check: they
- * name version 3 since KAN-1751, and version 4 since KAN-1569 (sentence 14 of plan v1.1 §3.3).
+ * name version 3 since KAN-1751, version 4 since KAN-1569 (sentence 14 of plan v1.1 §3.3), and version 5 since
+ * KAN-2060.
  */
 const UPGRADE_UNKNOWN_VERSION_FAIL =
-  "This box uses another version of the upgrade rules. This page checks versions 1, 2, 3 and 4 only, so it cannot confirm this upgrade."
+  "This box uses another version of the upgrade rules. This page checks versions 1, 2, 3, 4 and 5 only, so it cannot confirm this upgrade."
 
 export const UPGRADE_FAIL_WORDS: Record<UpgradeStepName, string> = {
   commitment: FAIL_WORDS.commitment,
@@ -494,7 +495,7 @@ export interface UpgradeVersionWords {
   winStep4: { title: string; source: string; text: readonly string[] }
   /** Whether the version reads the box's rate, so a box under the floor gets one plain cause. */
   readsRate: boolean
-  /** Whether a step on this version may record an amount (version 4). */
+  /** Whether a step on this version may record an amount (versions 4 and 5). */
   recordsAmount: boolean
 }
 
@@ -550,7 +551,7 @@ export const UPGRADE_V3_WORDS = {
   libraryCaveats: UPGRADE_V3_CAVEATS,
   unknownVersionFail: UPGRADE_UNKNOWN_VERSION_FAIL,
   unknownVersionChance: (shown: string, version: string): string =>
-    `The chance shown with this upgraded win, ${shown}, cannot be checked: this box uses version ${version} of the upgrade rules, and this page checks versions 1, 2, 3 and 4 only.`,
+    `The chance shown with this upgraded win, ${shown}, cannot be checked: this box uses version ${version} of the upgrade rules, and this page checks versions 1, 2, 3, 4 and 5 only.`,
   rateChance: (shown: string, why: string): string =>
     UPGRADE_V3_WORDS.underFloor(why)
       ? `The chance shown with this upgraded win, ${shown}, cannot be checked: ${UPGRADE_V3_WORDS.underFloorCause}.`
@@ -561,7 +562,7 @@ export const UPGRADE_V3_WORDS = {
    * for the sentences a person reads; the number stays in the check row, which shows the library's text.
    * A version 3 box whose price is not positive is a broken record, and keeps the library's own message.
    */
-  underFloor: (message: string | undefined): boolean => message !== undefined && /^the box returns \d+ bps, under the \d+ bps floor of version (3|4)/.test(message),
+  underFloor: (message: string | undefined): boolean => message !== undefined && /^the box returns \d+ bps, under the \d+ bps floor of version (3|4|5)/.test(message),
   underFloorCause: "this box returns less than 93 %, which is not allowed for a box with upgrades",
 
   /**
@@ -651,7 +652,7 @@ export const UPGRADE_WIN_STEP4 = {
   text: UPGRADE_STEPS[3].text,
 } as const
 
-/** Card 4 of an upgraded win on `engineVersion`: on versions 3 and 4 its source line names what fixes that chance. */
+/** Card 4 of an upgraded win on `engineVersion`: on versions 3 to 5 its source line names what fixes that chance. */
 export function upgradeWinStep4(engineVersion: number | undefined): { title: string; source: string; text: readonly string[] } {
   return upgradeWords(engineVersion).winStep4
 }
@@ -877,6 +878,70 @@ export const UPGRADE_V4_WORDS = {
     "An amount may have been recorded with the upgrade but not with this win. The upgrade's own page shows its amount and checks it.",
 }
 
+// ---------------------------------------------------------------------------
+// Version 5 of the upgrade (KAN-2060): the item given up counts at its market value in the chance, and only an
+// item the house rule allows may be given up (ADR-KAN-1154 amendment 11).
+//
+// Every sentence a person reads only for a version 5 step or win is in this one table, with the library's two
+// version 5 caveats (UPGRADE_V5_CAVEATS). The row of card 2 (`gaveUp`) is the plan's own words (AC5 of plan v1).
+// Every other sentence is a DRAFT for the owner's approval with the merge answer. A version 4 sentence that stays
+// true on version 5 is reused, never copied; one that says the chance counts the value given up is replaced,
+// because on version 5 the value given up is the buy-back value and the chance counts the market value.
+// ---------------------------------------------------------------------------
+
+export const UPGRADE_V5_WORDS = {
+  libraryCaveats: UPGRADE_V5_CAVEATS,
+
+  /** Card 2's "You gave up" row (AC5 of KAN-2060 plan v1): the value the chance counted, and the buy-back value. */
+  gaveUp: (slotIndex: number, marketCents: bigint, buyBackCents: bigint): string =>
+    `slot ${slotIndex}, counted at market value ${String(marketCents)} cents (buy-back value ${String(buyBackCents)} cents)`,
+
+  /** The check lines that differ from version 4's. */
+  checks: (rateBps: number | undefined, amountCents: number | undefined): { ok: Partial<Record<UpgradeStepName, string>>; fail: Partial<Record<UpgradeStepName, string>> } => {
+    const rate = rateBps === undefined ? "" : `, ${rateText(rateBps)},`
+    return {
+      ok: {
+        engineVersion: "The box uses version 5 of the upgrade rules, a version this page checks.",
+        upgradeTarget:
+          "The item you chose is worth more than the item you gave up, at a chance of 0.10% or more with no amount, and the house rule allows the item you gave up.",
+        upgradeChance:
+          amountCents === undefined
+            ? `The chance is this box's upgrade rate${rate} times the market value of the item you gave up, divided by the value offered, rounded up to a millionth.`
+            : `Your browser computed the chance from the market value of the item you gave up, the amount recorded with this upgrade and this box's upgrade rate${rateBps === undefined ? "" : `, ${rateText(rateBps)}`}. It is the chance we recorded.`,
+        boostAmount:
+          amountCents === undefined
+            ? "No amount was recorded with this upgrade."
+            : `The amount recorded with this upgrade, ${amountText(amountCents)}, is within the limits of the upgrade rules. The market value of the item you gave up plus the amount is less than the value of the item you chose. Its last cent raised the chance, so no smaller amount gives the same chance.`,
+      },
+      fail: {
+        upgradeTarget:
+          "The item you chose is not one this upgrade allows: it must be worth more than the item you gave up, at a chance of 0.10% or more with no amount, and the house rule must allow the item you gave up. An amount recorded with the upgrade does not change this.",
+      },
+    }
+  },
+
+  /** Card 2: version 4's title and source line, version 3's first paragraph, then the version 5 rule. */
+  step2: (rateBps: number | undefined, amountCents: number | undefined): { title: string; text: readonly string[]; source: string } => {
+    const v4 = UPGRADE_V4_WORDS.step2(rateBps, amountCents)
+    return {
+      title: v4.title,
+      text: [UPGRADE_V3_WORDS.step2(rateBps).text[0], UPGRADE_V5_WORDS.rule, UPGRADE_V5_WORDS.checksParagraph, UPGRADE_V4_WORDS.casinoLimits],
+      source: v4.source,
+    }
+  },
+
+  /** The rule, with ADR-KAN-1154 §11.3's example: 40.40 at market (40.00 buy-back) for 200.00 at 94.00 %. */
+  rule: "On this version the chance counts the item you give up at its market value, and the item you could win at its buy-back value. The chance is the upgrade rate times the sum of the market value of the item you give up and any amount recorded, divided by the value you could win, rounded up to a millionth. An item may be given up only when the upgrade rate times its market value is at most 99.90 % of its buy-back value: this is the house rule, and an item that fails it has no upgrade. An amount from 0.01 EUR may be recorded as long as the market value plus the amount is less than the value you could win, and the last cent of the amount must raise the chance. On a box whose upgrade rate is 94.00 %, giving up an item worth 40.40 at market and 40.00 in buy-back for a chance at 200.00 is an 18.98% chance, and 28.98% with an amount of 21.28.",
+
+  /** What the browser checks on version 5: version 4's paragraph, with the market value and the house rule. */
+  checksParagraph:
+    "Your browser checks that the box is an upgrade box, that its chances match their fingerprint, that the item offered is a more valuable one in the same box, and that the house rule allows the item given up. It checks that the chance is the box's upgrade rate times the sum of the market value of the item given up and the amount recorded, divided by the value of the item offered. The chance is rounded up to a millionth. It checks that the amount is within the limits of the upgrade rules. Your browser works out the upgrade rate itself, from the box's chances and its price: it is the box's return, rounded down to 0.01 %, and at most 99.90 %. There is no upgrade below a 0.10% chance with no amount. There is no limit on upgrades in a row: a chain ends at the most valuable prize of the box.",
+
+  /** Card 4's source line of an upgraded win on version 5: the market values fix the chance too. */
+  winStep4Source:
+    "Read from the open record: `open.stakedSlotIndex`, `open.stepBoostCents` (the amount recorded with the upgrade, absent when there is none), `open.stepChancePpm`, `open.stepChanceCompact`, `open.drawnSlotIndex` and `open.snapshotHash`; from the box record: the price, the chances, the buy-back values and the market values of `edition`, which fix the chance of the upgrade with that amount; from the prize list record: `snapshot.body`.",
+}
+
 /** The failure sentence of one step check: a refused amount in its own words, any other check by its version's words. */
 export function stepFailWords(name: UpgradeStepName, check: Check | undefined, words: UpgradeCheckWordSet): string {
   const refusal = name === "boostAmount" ? amountRefusal(check) : null
@@ -944,6 +1009,17 @@ const V4_WORDS: UpgradeVersionWords = {
   recordsAmount: true,
 }
 
+const V5_WORDS: UpgradeVersionWords = {
+  ...V4_WORDS,
+  checks: (rateBps, amountCents) => {
+    const v4 = V4_WORDS.checks(rateBps, amountCents)
+    const v5 = UPGRADE_V5_WORDS.checks(rateBps, amountCents)
+    return { labels: v4.labels, ok: { ...v4.ok, ...v5.ok }, fail: { ...v4.fail, ...v5.fail } }
+  },
+  step2: UPGRADE_V5_WORDS.step2,
+  winStep4: { ...UPGRADE_WIN_STEP4, source: UPGRADE_V5_WORDS.winStep4Source },
+}
+
 /**
  * The words of each version of the upgrade rules, one entry per version the library checks (a test holds
  * that every rule of `UPGRADE_RULES` has its entry). A version not listed, or an edition with none, gets
@@ -954,6 +1030,7 @@ export const UPGRADE_WORDS_BY_VERSION: Readonly<Record<number, UpgradeVersionWor
   2: V2_WORDS,
   3: V3_WORDS,
   4: V4_WORDS,
+  5: V5_WORDS,
 })
 
 export function upgradeWords(engineVersion: number | undefined): UpgradeVersionWords {

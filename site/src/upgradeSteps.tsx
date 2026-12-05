@@ -13,6 +13,7 @@ import {
   UPGRADE_STEPS,
   UPGRADE_TARGET_ROW,
   UPGRADE_V4_WORDS,
+  UPGRADE_V5_WORDS,
   amountText,
   type StepNumber,
   type UpgradeStepName,
@@ -38,7 +39,7 @@ export function UpgradeStepCards({ report, input }: Props) {
   const pending = input.serverSeedHex === null
   const dependsOnFailed = (step: StepNumber): boolean => DEPENDS_ON[step].some((d) => failedSteps.has(d) || dependsOnFailed(d))
   // Each version's words where they differ (version 2: KAN-1567; version 3, with the box's rate: KAN-1751;
-  // version 4, with the amount the step records: KAN-1569).
+  // version 4, with the amount the step records: KAN-1569; version 5, at the market value: KAN-2060).
   const amount = amountOf(input)
   const words = upgradeCheckWords(input.edition.engineVersion, report.trace.stepRateBps, amount)
   const step2 = upgradeStep2(input.edition.engineVersion, report.trace.stepRateBps, amount)
@@ -162,9 +163,16 @@ function StepValues({ step, report, input }: Props & { step: StepNumber }) {
             <tbody>
               <tr>
                 <th scope="row" className="text-left font-medium">You gave up</th>
-                <td>
-                  slot {input.expected.stakedSlotIndex}
-                  {staked ? `, buy-back value ${String(staked.requiredBuyBackValueCents)} cents` : ""}
+                {/* On version 5 the chance counts the market value, so the row names it first (KAN-2060 AC5). */}
+                <td data-gave-up>
+                  {staked && upgradeRule(input.edition.engineVersion)?.stakesAtMarket === true ? (
+                    UPGRADE_V5_WORDS.gaveUp(input.expected.stakedSlotIndex, staked.requiredMarketValueCents, staked.requiredBuyBackValueCents)
+                  ) : (
+                    <>
+                      slot {input.expected.stakedSlotIndex}
+                      {staked ? `, buy-back value ${String(staked.requiredBuyBackValueCents)} cents` : ""}
+                    </>
+                  )}
                 </td>
               </tr>
               <tr>

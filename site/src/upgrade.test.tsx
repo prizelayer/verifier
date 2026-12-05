@@ -221,11 +221,11 @@ describe("the step page", () => {
     [
       "engineVersion",
       async (a) => {
-        // A version-5 box whose fingerprint is its own true one: only the version can fail. Version 5, since the
-        // page checks versions 1, 2, 3 and 4 (KAN-1567, KAN-1751, KAN-1569).
-        const v5 = { ...UPGRADE_EDITION, engineVersion: 5 }
-        const fp = await editionFingerprint(parseEdition(v5))
-        a.edition = { ...v5, editionFingerprint: fp }
+        // A version-6 box whose fingerprint is its own true one: only the version can fail. Version 6, since the
+        // page checks versions 1, 2, 3, 4 and 5 (KAN-1567, KAN-1751, KAN-1569, KAN-2060).
+        const v6 = { ...UPGRADE_EDITION, engineVersion: 6 }
+        const fp = await editionFingerprint(parseEdition(v6))
+        a.edition = { ...v6, editionFingerprint: fp }
         a.step = { ...a.step, editionFingerprint: fp }
       },
     ],
@@ -555,9 +555,9 @@ describe("the step page", () => {
   })
 
   it("fails a locked win of a version the page does not check, naming the version", async () => {
-    await lockedOpenOn(5, {}, "FAIL")
+    await lockedOpenOn(6, {}, "FAIL")
     expect(verdictLine()).toBe(
-      "Step 4 does not match: The chance shown with this upgraded win, 40.00%, cannot be checked: this box uses version 5 of the upgrade rules, and this page checks versions 1, 2, 3 and 4 only.",
+      "Step 4 does not match: The chance shown with this upgraded win, 40.00%, cannot be checked: this box uses version 6 of the upgrade rules, and this page checks versions 1, 2, 3, 4 and 5 only.",
     )
   })
 
